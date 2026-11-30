@@ -95,6 +95,7 @@ const TEACHER: Me = {
   onboarding_complete: true,
   profile: {
     name: "Meera Sharma",
+    phone_number: "+919876543210",
     account_type: "teacher",
     class_level: null,
     board: null,
@@ -148,7 +149,6 @@ const ASSIGNMENT: Assignment = {
   due_on: null,
   created_at: "2026-11-24T10:00:00Z",
   completed_count: 0,
-  average_score: null,
 };
 
 function failure(status: number) {
@@ -242,7 +242,7 @@ describe("the teacher's start page", () => {
 });
 
 describe("creating a group", () => {
-  test("needs a name, then opens the new group", async () => {
+  test("a teacher needs a name and a class, then opens the new group", async () => {
     groupsApi.createGroup.mockResolvedValue({ ...GROUP, members: [] });
     const { user } = renderWith(<NewGroupDialog />);
     act(() => newGroupDialog.open());
@@ -251,6 +251,9 @@ describe("creating a group", () => {
       await screen.findByRole("button", { name: "Create group" }),
     );
     expect(screen.getByText("Give the group a name.")).toBeTruthy();
+    // A teacher's group is one class; its vivas take the class from it.
+    expect(screen.getByText("Pick the class this group is for.")).toBeTruthy();
+    expect(screen.queryByText("Optional")).toBeNull();
     expect(groupsApi.createGroup).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText("Group name"), "  Class 9-A ");
@@ -276,10 +279,44 @@ describe("creating a group", () => {
     act(() => newGroupDialog.open());
 
     await user.type(await screen.findByLabelText("Group name"), "Tuition");
+    await user.click(screen.getByRole("radio", { name: "10" }));
     await user.click(screen.getByRole("button", { name: "Create group" }));
 
     await screen.findByText(/couldn't save that/);
     expect(newGroupDialog.isOpen()).toBe(true);
+  });
+
+  test("a parent can leave the class out", async () => {
+    groupsApi.createGroup.mockResolvedValue({
+      ...GROUP,
+      class_level: null,
+      members: [],
+    });
+    const { user } = renderWith(<NewGroupDialog />, PARENT);
+    act(() => newGroupDialog.open());
+
+    expect(await screen.findByText("Optional")).toBeTruthy();
+    await user.type(screen.getByLabelText("Group name"), "Home");
+    await user.click(screen.getByRole("button", { name: "Create group" }));
+
+    await waitFor(() =>
+      expect(groupsApi.createGroup).toHaveBeenCalledWith({
+        name: "Home",
+        class_level: null,
+      }),
+    );
+  });
+
+  test("if the server wants a class, the class field says so", async () => {
+    groupsApi.createGroup.mockRejectedValue(failure(422));
+    const { user } = renderWith(<NewGroupDialog />, PARENT);
+    act(() => newGroupDialog.open());
+
+    await user.type(await screen.findByLabelText("Group name"), "Home");
+    await user.click(screen.getByRole("button", { name: "Create group" }));
+
+    await screen.findByText("Pick the class this group is for.");
+    expect(screen.queryByText(/couldn't save that/)).toBeNull();
   });
 
   test("names with hidden characters are refused before sending", async () => {

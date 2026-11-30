@@ -46,6 +46,7 @@ const ME: Me = {
   onboarding_complete: true,
   profile: {
     name: "Asha Rao",
+    phone_number: "+919876543210",
     account_type: "student",
     class_level: 9,
     board: "CBSE",
@@ -415,6 +416,7 @@ describe("what an event may carry", () => {
       subject: "Science",
       name: "Asha Rao",
       email: "asha@example.com",
+      phone_number: "+919876543210",
       transcript: "the nucleus is...",
       token: "secret",
       missing: undefined,
@@ -459,6 +461,14 @@ describe("who the events belong to", () => {
       school_name: "Hill View School",
     });
     expect(vendor.client.reset).not.toHaveBeenCalled();
+  });
+
+  test("the phone number is never sent to PostHog", async () => {
+    const { identity } = await freshAnalytics();
+
+    expect(JSON.stringify(identity.personProperties(ME, null))).not.toMatch(
+      /phone|98765/,
+    );
   });
 
   test("the school's address is not kept: nothing is read by it", async () => {

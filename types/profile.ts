@@ -54,6 +54,8 @@ export const EDUCATOR_LABELS: Record<EducatorType, string> = {
 
 export type Profile = {
   name: string;
+  /** E.164, e.g. "+919876543210". Null only on accounts from before it was required. */
+  phone_number: string | null;
   account_type: AccountType;
   /** A student's class. Teachers and parents have none: it is per group. */
   class_level: number | null;
@@ -71,6 +73,8 @@ export type Profile = {
  */
 export type ProfileUpdate = {
   name: string;
+  /** E.164. Every save carries one. */
+  phone_number: string;
   account_type: AccountType;
   class_level?: number | null;
   board?: Board | null;

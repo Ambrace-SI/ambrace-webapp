@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 
 import { BackLink } from "@/components/app/back-link";
@@ -95,9 +95,12 @@ export function AssignViva() {
           Set a viva
         </h1>
         <p className="max-w-lg text-muted-foreground">
-          Pick a chapter, and topics if you want to narrow it. Everyone in{" "}
-          {group.name} sees it on their home page and takes it when they are
-          ready.
+          Pick a{" "}
+          {group.class_level === null
+            ? "chapter"
+            : `Class ${group.class_level} chapter`}
+          , and topics if you want to narrow it. Everyone in {group.name} sees
+          it on their home page and takes it when they are ready.
         </p>
       </header>
 
@@ -134,7 +137,7 @@ function AssignForm({
   const [failed, setFailed] = useState<string>();
   const noun = membersNoun(educatorTypeOf(me?.profile));
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const selection = setup.resolved;
     if (!selection || create.isPending) return;

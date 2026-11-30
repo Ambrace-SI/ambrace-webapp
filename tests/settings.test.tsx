@@ -48,6 +48,7 @@ const ME: Me = {
   onboarding_complete: true,
   profile: {
     name: "Asha Rao",
+    phone_number: "+919876543210",
     account_type: "student",
     class_level: 9,
     board: "CBSE",
@@ -410,6 +411,9 @@ describe("Profile", () => {
     renderSettings("profile");
 
     expect(within(row("Name")).getByText("Asha Rao")).toBeTruthy();
+    expect(
+      within(row("WhatsApp / phone number")).getByText("+91 98765 43210"),
+    ).toBeTruthy();
     expect(within(row("Class")).getByText("Class 9")).toBeTruthy();
     expect(within(row("Board")).getByText("CBSE")).toBeTruthy();
     expect(within(row("School")).getByText("Not added")).toBeTruthy();
@@ -432,6 +436,21 @@ describe("Profile", () => {
     expect(screen.getByRole("status").textContent).toBe("Loading your profile");
     expect(screen.queryByRole("button", { name: "Edit name" })).toBeNull();
   });
+});
+
+test("a new WhatsApp number is saved in international form", async () => {
+  renderSettings("profile");
+  await press("Edit whatsapp / phone number");
+  const field = screen.getByLabelText("WhatsApp / phone number");
+
+  expect((field as HTMLInputElement).value).toBe("9876543210");
+  await user().selectOptions(screen.getByLabelText("Country code"), "GB");
+  await user().clear(field);
+  await user().type(field, "7400 123456");
+  await press("Save");
+
+  await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
+  expect(saveProfile.mock.calls[0][0].phone_number).toBe("+447400123456");
 });
 
 describe("changing a detail", () => {
@@ -476,6 +495,7 @@ describe("changing a detail", () => {
     await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
     expect(saveProfile.mock.calls[0][0]).toEqual({
       name: "Asha R",
+      phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
       board: "CBSE",
@@ -973,6 +993,7 @@ describe("the account type", () => {
     await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
     expect(saveProfile.mock.calls[0][0]).toEqual({
       name: "Asha Rao",
+      phone_number: "+919876543210",
       account_type: "parent",
       board: "CBSE",
       school_name: null,

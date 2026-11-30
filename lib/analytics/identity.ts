@@ -17,6 +17,9 @@ import { withPostHog } from "./posthog";
  * names PostHog itself shows a person by. The email comes from the sign-in
  * account, not the profile; until it is known it is left out rather than sent
  * empty, so it never erases one already stored.
+ *
+ * The phone number is never sent: it is for reaching the person, not for
+ * reading a chart. Fields are picked one by one; never spread the profile here.
  */
 export function personProperties(me: Me, email: string | null) {
   const profile = me.profile;

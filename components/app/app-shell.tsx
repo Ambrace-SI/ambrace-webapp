@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { AppSidebar } from "@/components/app/app-sidebar";
+import { PhoneNumberPrompt } from "@/components/app/phone-number-prompt";
 import { Logo } from "@/components/brand/logo";
 import { SettingsWindow } from "@/components/settings/settings-window";
 import {
@@ -74,6 +75,7 @@ export function AppShell({
       </SidebarProvider>
       {/* Settings opens over any page, but never over a viva in progress. */}
       {wholeScreen ? null : <SettingsWindow />}
+      {wholeScreen ? null : <PhoneNumberPrompt />}
       <Toaster />
     </TooltipProvider>
   );

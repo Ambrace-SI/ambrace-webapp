@@ -72,6 +72,8 @@ const groupsApi = vi.hoisted(() => ({
   deleteAssignment: vi.fn(),
   getAssignmentResults: vi.fn(),
   getStudentReport: vi.fn(),
+  getClassInsight: vi.fn(),
+  generateClassInsight: vi.fn(),
 }));
 vi.mock("@/lib/groups/api", () => groupsApi);
 
@@ -92,7 +94,6 @@ const SET: Assignment = {
   created_at: "2026-11-24T10:00:00Z",
   // Riya; Zoya finished too but has since left.
   completed_count: 1,
-  average_score: 6.5,
 };
 
 const GROUP: GroupDetail = {
@@ -107,7 +108,6 @@ const GROUP: GroupDetail = {
 
 const RESULTS: AssignmentResults = {
   assignment: SET,
-  average_score: 6.5,
   students: [
     {
       student_id: "aman",
@@ -175,6 +175,15 @@ function renderWith(ui: ReactNode) {
 beforeEach(() => {
   Object.values(groupsApi).forEach((fn) => fn.mockReset());
   groupsApi.getGroup.mockResolvedValue(GROUP);
+  groupsApi.getClassInsight.mockResolvedValue({
+    status: "not_enough_results",
+    results_count: 1,
+    member_count: 2,
+    min_results: 3,
+    is_stale: false,
+    new_results: 0,
+    insight: null,
+  });
   analytics.track.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
@@ -224,10 +233,9 @@ describe("one viva's results", () => {
     expect(
       screen.getByText("Science · Whole chapter · No due date"),
     ).toBeTruthy();
-    // One number leads: the average, which counts every result.
-    const summary = screen.getByRole("region", { name: "Summary" });
-    expect(within(summary).getByText("6.5")).toBeTruthy();
-    expect(within(summary).getByText("/ 10 average")).toBeTruthy();
+    // Progress leads; there is no class average.
+    const summary = screen.getByRole("region", { name: "Progress" });
+    expect(screen.queryByText(/average/)).toBeNull();
     // Completion counts only those still in the group.
     expect(within(summary).getByText("1 of 2 completed")).toBeTruthy();
     expect(
@@ -289,13 +297,11 @@ describe("one viva's results", () => {
   test("before anyone finishes it says what will appear", async () => {
     groupsApi.getAssignmentResults.mockResolvedValue({
       ...RESULTS,
-      average_score: null,
       students: [RESULTS.students[0]],
     });
     renderWith(<VivaResults />);
 
     await screen.findByText(/Only the report is shared/);
-    expect(screen.getByText("No scores yet")).toBeTruthy();
   });
 
   test("an empty group says results will come", async () => {

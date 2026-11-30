@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ChoiceChips } from "@/components/forms/choice-chips";
 import { TextAreaField, TextField } from "@/components/forms/fields";
+import { PhoneField } from "@/components/forms/phone-field";
 import { EditForm } from "@/components/settings/edit-form";
 import {
   RowButton,
@@ -17,6 +18,7 @@ import { httpStatus, isSignedOutError } from "@/lib/api/errors";
 import { useSaveProfile } from "@/lib/hooks/use-me";
 import {
   NAME_MAX_LENGTH,
+  formatPhone,
   SCHOOL_ADDRESS_MAX_LENGTH,
   SCHOOL_NAME_MAX_LENGTH,
   draftFromProfile,
@@ -50,11 +52,11 @@ type Detail = {
   /** Another field this editor also fills in, whose problems it shows. */
   alsoChecks?: keyof ProfileErrors;
   label: string;
-  description: string;
+  description?: string;
   /** The saved value as the row shows it, or null when there is none. */
   shown: (profile: Profile) => string | null;
   /** Said in place of the description while it is being changed. */
-  whileEditing: string;
+  whileEditing?: string;
   Editor: ComponentType<EditorProps>;
 };
 
@@ -124,6 +126,20 @@ const DETAILS: Detail[] = [
         maxLength={NAME_MAX_LENGTH}
         value={draft.name}
         onChange={(event) => update({ name: event.target.value })}
+        error={error}
+      />
+    ),
+  },
+  {
+    key: "phoneNumber",
+    label: "WhatsApp / phone number",
+    shown: (profile) =>
+      profile.phone_number ? formatPhone(profile.phone_number) : null,
+    Editor: ({ draft, update, error }) => (
+      <PhoneField
+        country={draft.phoneCountry}
+        number={draft.phoneNumber}
+        onChange={update}
         error={error}
       />
     ),

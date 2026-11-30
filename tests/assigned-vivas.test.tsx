@@ -78,6 +78,7 @@ const TEACHER: Me = {
   onboarding_complete: true,
   profile: {
     name: "Meera Sharma",
+    phone_number: "+919876543210",
     account_type: "teacher",
     class_level: null,
     board: null,
@@ -120,7 +121,6 @@ const SET: Assignment = {
   due_on: "2099-01-02",
   created_at: "2026-11-24T10:00:00Z",
   completed_count: 3,
-  average_score: 6.4,
 };
 
 const WAITING: StudentAssignment = {
@@ -192,7 +192,7 @@ describe("the vivas on a teacher's group page", () => {
   const PAST = "2020-01-01";
   const ALL_DONE = { completed_count: 12 };
 
-  test("each row is one line: what it is, then its average and progress", async () => {
+  test("each row is one line: what it is, then how many have done it", async () => {
     groupsApi.getGroup.mockResolvedValue(GROUP);
     groupsApi.listAssignments.mockResolvedValue([SET]);
     renderWith(<GroupPage />);
@@ -207,8 +207,9 @@ describe("the vivas on a teacher's group page", () => {
     expect(
       within(row).getByText(/^Science · Speed · Due .*2 Jan/),
     ).toBeTruthy();
-    expect(within(row).getByText("6.4").textContent).toBe("6.4/10");
     expect(within(row).getByText("3 of 12 done")).toBeTruthy();
+    // No class average: it hid who needed help.
+    expect(within(row).queryByText(/\/10/)).toBeNull();
     expect(
       screen.getByRole("link", { name: "Set a viva" }).getAttribute("href"),
     ).toBe("/teach/assign?id=g1");
@@ -241,15 +242,15 @@ describe("the vivas on a teacher's group page", () => {
     expect(overdue[0].className).toMatch(/text-ember-text/);
   });
 
-  test("a viva set for nobody yet has nothing to average", async () => {
+  test("a viva set for nobody yet says no one has joined", async () => {
     groupsApi.getGroup.mockResolvedValue({ ...GROUP, member_count: 0 });
     groupsApi.listAssignments.mockResolvedValue([
-      { ...SET, completed_count: 0, average_score: null },
+      { ...SET, completed_count: 0 },
     ]);
     renderWith(<GroupPage />);
 
     await screen.findByText("No one joined yet");
-    expect(screen.getByLabelText("No scores yet").textContent).toBe("–");
+    expect(screen.queryByText(/ of 0 done/)).toBeNull();
   });
 
   test("with none set, say what setting one does", async () => {
