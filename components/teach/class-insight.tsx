@@ -267,12 +267,8 @@ function InsightBody({
         </Block>
       ) : null}
 
-      <footer className="flex flex-col gap-1 border-t border-border pt-4 text-sm text-muted-foreground">
+      <footer className="border-t border-border pt-4 text-sm text-muted-foreground">
         <p className={PRIVATE_CLASS}>{insight.coverage_note}</p>
-        <p>
-          Written by AI from the reports only, never from what students said.
-          Check a student&apos;s report before acting on it.
-        </p>
       </footer>
     </div>
   );

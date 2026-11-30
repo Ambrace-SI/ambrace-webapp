@@ -542,9 +542,9 @@ export function scopeLabel(assignment: Assignment): string {
 }
 
 /**
- * One viva as one line of a list: what it is on the left, how it went on
- * the right. The average is the figure a teacher scans for; the count
- * under it says how complete that figure is.
+ * One viva as one line of a list: what it is on the left, how many have
+ * done it on the right. There is no class average: teachers found it hid
+ * who needed help, which the results page shows student by student.
  */
 function VivaRow({
   group,
@@ -555,7 +555,6 @@ function VivaRow({
   assignment: Assignment;
   overdue: boolean;
 }) {
-  const average = assignment.average_score;
   return (
     <Link
       href={teachVivaPath(group.group_id, assignment.assignment_id)}
@@ -565,26 +564,25 @@ function VivaRow({
         <span className="truncate font-medium">{assignment.title}</span>
         <VivaMeta assignment={assignment} overdue={overdue} />
       </span>
-      <span className="flex flex-col items-end gap-0.5">
-        {average === null ? (
-          <span
-            className="font-mono text-base text-muted-foreground"
-            aria-label="No scores yet"
-          >
-            –
-          </span>
-        ) : (
-          <span className="font-mono text-base whitespace-nowrap">
-            {average}
-            <span className="text-muted-foreground">/10</span>
-          </span>
-        )}
+      {group.member_count === 0 ? (
         <span className="text-xs whitespace-nowrap text-muted-foreground">
-          {group.member_count === 0
-            ? "No one joined yet"
-            : `${assignment.completed_count} of ${group.member_count} done`}
+          No one joined yet
         </span>
-      </span>
+      ) : (
+        <span className="flex flex-col items-end gap-0.5">
+          {/* Read as one phrase; "3/12 done" is only how it looks. */}
+          <span className="sr-only">
+            {assignment.completed_count} of {group.member_count} done
+          </span>
+          <span aria-hidden className="font-mono text-base whitespace-nowrap">
+            {assignment.completed_count}
+            <span className="text-muted-foreground">/{group.member_count}</span>
+          </span>
+          <span aria-hidden className="text-xs text-muted-foreground">
+            done
+          </span>
+        </span>
+      )}
     </Link>
   );
 }

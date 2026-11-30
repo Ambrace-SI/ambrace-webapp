@@ -13,8 +13,6 @@ export type Assignment = {
   due_on: string | null;
   created_at: string;
   completed_count: number;
-  /** The mean score of those who finished it, or null before anyone has. */
-  average_score: number | null;
 };
 
 export type AssignmentCreate = {
@@ -64,7 +62,6 @@ export type StudentResultRow = {
 
 export type AssignmentResults = {
   assignment: Assignment;
-  average_score: number | null;
   students: StudentResultRow[];
 };
 

@@ -205,9 +205,7 @@ describe("the class insight", () => {
     expect(
       screen.getByText("Walk two paths across the room and compare them"),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/Written by AI from the reports only/),
-    ).toBeTruthy();
+    expect(screen.queryByText(/Written by AI/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Refresh/ })).toBeNull();
   });
 

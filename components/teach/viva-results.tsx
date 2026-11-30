@@ -118,7 +118,7 @@ function LoadFailed({
 }
 
 /**
- * One set viva: how far along it is, the class average, who has done it
+ * One set viva: how far along it is, who has done it
  * and how they scored, and who has not yet. Each finished row opens that
  * student's report. Low scores are the one thing marked out: they are who
  * to follow up with.
@@ -226,33 +226,18 @@ export function VivaResults() {
         </div>
       </header>
 
-      {/* One number leads, as on a student's own report; the rest is a line. */}
-      <section aria-label="Summary" className="flex flex-col gap-5">
-        <p className="flex items-baseline gap-3">
-          {data.average_score === null ? (
-            <span className="text-2xl font-light text-muted-foreground">
-              No scores yet
-            </span>
-          ) : (
-            <>
-              <span className="font-heading text-6xl leading-none font-light tracking-tight sm:text-7xl">
-                {data.average_score}
-              </span>
-              <span className="text-lg text-muted-foreground">
-                / 10 average
-              </span>
-            </>
-          )}
-        </p>
-        {members > 0 ? (
-          <div className="flex max-w-md items-center gap-4">
-            <Progress done={doneInGroup} of={members} />
-            <span className="text-sm whitespace-nowrap">
-              {doneInGroup} of {members} completed
-            </span>
-          </div>
-        ) : null}
-      </section>
+      {/* Progress only, no class average: a mean hides who needs help. */}
+      {members > 0 ? (
+        <section
+          aria-label="Progress"
+          className="flex max-w-md items-center gap-4"
+        >
+          <Progress done={doneInGroup} of={members} />
+          <span className="text-sm whitespace-nowrap">
+            {doneInGroup} of {members} completed
+          </span>
+        </section>
+      ) : null}
 
       {members > 0 ? (
         <ClassInsight
