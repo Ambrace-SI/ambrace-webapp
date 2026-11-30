@@ -311,6 +311,8 @@ const FORBIDDEN_PROPERTY_KEYS = new Set([
   "studentname",
   "name",
   "email",
+  "phone",
+  "phone_number",
   "error_message",
   "safe_error_message",
   "raw_error",

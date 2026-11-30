@@ -139,6 +139,7 @@ const ME: Me = {
   onboarding_complete: true,
   profile: {
     name: "  Asha Rao ",
+    phone_number: "+919876543210",
     account_type: "student",
     class_level: 9,
     board: null,

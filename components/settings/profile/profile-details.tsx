@@ -17,6 +17,7 @@ import { httpStatus, isSignedOutError } from "@/lib/api/errors";
 import { useSaveProfile } from "@/lib/hooks/use-me";
 import {
   NAME_MAX_LENGTH,
+  PHONE_MAX_LENGTH,
   SCHOOL_ADDRESS_MAX_LENGTH,
   SCHOOL_NAME_MAX_LENGTH,
   draftFromProfile,
@@ -124,6 +125,26 @@ const DETAILS: Detail[] = [
         maxLength={NAME_MAX_LENGTH}
         value={draft.name}
         onChange={(event) => update({ name: event.target.value })}
+        error={error}
+      />
+    ),
+  },
+  {
+    key: "phoneNumber",
+    label: "WhatsApp number",
+    description: "Only you can see it. Teachers and parents never do.",
+    shown: (profile) => profile.phone_number,
+    whileEditing: "Outside India? Start with your country code, like +44.",
+    Editor: ({ draft, update, error }) => (
+      <TextField
+        label="WhatsApp number"
+        name="phone"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        maxLength={PHONE_MAX_LENGTH}
+        value={draft.phoneNumber}
+        onChange={(event) => update({ phoneNumber: event.target.value })}
         error={error}
       />
     ),

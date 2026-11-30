@@ -38,6 +38,7 @@ import {
   SCHOOL_ADDRESS_MAX_LENGTH,
   SCHOOL_NAME_MAX_LENGTH,
   NAME_MAX_LENGTH,
+  PHONE_MAX_LENGTH,
   hasErrors,
   suggestedName,
   toProfileUpdate,
@@ -314,6 +315,22 @@ function OnboardingSteps({
                     ? "For example, Mrs Sharma or Riya's mother."
                     : "Your examiner will greet you by this name."
                 }
+              />
+
+              <TextField
+                label="WhatsApp number"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="98765 43210"
+                maxLength={PHONE_MAX_LENGTH}
+                value={draft.phoneNumber}
+                onChange={(event) =>
+                  update({ phoneNumber: event.target.value })
+                }
+                error={errors.phoneNumber}
+                hint="Only you can see it. Outside India? Start with your country code."
               />
 
               {educator ? null : (

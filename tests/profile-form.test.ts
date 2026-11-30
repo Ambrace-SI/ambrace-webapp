@@ -11,6 +11,7 @@ import {
   draftFromProfile,
   hasErrors,
   suggestedName,
+  toE164,
   toProfileUpdate,
   validateOptional,
   validateRequired,
@@ -20,6 +21,7 @@ import {
 const draft = (changes: Partial<ProfileDraft> = {}): ProfileDraft => ({
   ...EMPTY_DRAFT,
   name: "Asha Rao",
+  phoneNumber: "98765 43210",
   classLevel: 9,
   ...changes,
 });
@@ -94,7 +96,12 @@ describe("what is sent to the API", () => {
       toProfileUpdate(draft({ name: "  Asha Rao  ", board: "CBSE" }), {
         includeOptional: false,
       }),
-    ).toEqual({ name: "Asha Rao", account_type: "student", class_level: 9 });
+    ).toEqual({
+      name: "Asha Rao",
+      phone_number: "+919876543210",
+      account_type: "student",
+      class_level: 9,
+    });
   });
 
   test("the second step sends everything, with blanks as null", () => {
@@ -105,6 +112,7 @@ describe("what is sent to the API", () => {
       ),
     ).toEqual({
       name: "Asha Rao",
+      phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
       board: "ICSE",
@@ -134,7 +142,11 @@ describe("a teacher's or parent's profile", () => {
     (accountType) => {
       expect(
         toProfileUpdate(educator({ accountType }), { includeOptional: false }),
-      ).toEqual({ name: "Asha Rao", account_type: accountType });
+      ).toEqual({
+        name: "Asha Rao",
+        phone_number: "+919876543210",
+        account_type: accountType,
+      });
     },
   );
 });
@@ -189,6 +201,7 @@ describe("reading a failed API call", () => {
 describe("a saved profile, opened for editing", () => {
   const SAVED = {
     name: "Asha Rao",
+    phone_number: "+919876543210",
     account_type: "student" as const,
     class_level: 9,
     board: "CBSE" as const,
@@ -202,6 +215,7 @@ describe("a saved profile, opened for editing", () => {
     expect(draftFromProfile(SAVED)).toEqual({
       accountType: "student",
       name: "Asha Rao",
+      phoneNumber: "+919876543210",
       classLevel: 9,
       board: "CBSE",
       schoolName: "DPS",
@@ -227,11 +241,58 @@ describe("a saved profile, opened for editing", () => {
       toProfileUpdate(draftFromProfile(SAVED), { includeOptional: true }),
     ).toEqual({
       name: "Asha Rao",
+      phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
       board: "CBSE",
       school_name: "DPS",
       school_address: "12 MG Road",
     });
+  });
+});
+
+describe("the WhatsApp number", () => {
+  test.each([
+    ["9876543210", "+919876543210"],
+    ["98765 43210", "+919876543210"],
+    ["098765-43210", "+919876543210"],
+    ["+91 98765 43210", "+919876543210"],
+    ["+44 7400 123456", "+447400123456"],
+    ["+1 (650) 253-0000", "+16502530000"],
+  ])("%s is sent as %s", (typed, e164) => {
+    expect(toE164(typed)).toBe(e164);
+  });
+
+  test.each(["", "12345", "1234567890", "+91 12345 67890", "+0123456789"])(
+    "%s is not a mobile number",
+    (typed) => {
+      expect(toE164(typed)).toBeNull();
+    },
+  );
+
+  test("everyone needs one, and a bad one is named", () => {
+    expect(validateRequired(draft({ phoneNumber: "" })).phoneNumber).toBe(
+      "Enter your WhatsApp number.",
+    );
+    expect(
+      validateRequired(
+        draft({ accountType: "parent", classLevel: null, phoneNumber: "123" }),
+      ).phoneNumber,
+    ).toBe("Enter a valid mobile number.");
+  });
+
+  test("a profile from before phone numbers opens with an empty box", () => {
+    const legacy = {
+      name: "Asha Rao",
+      phone_number: null,
+      account_type: "student" as const,
+      class_level: 9,
+      board: null,
+      school_name: null,
+      school_address: null,
+      created_at: "2026-11-21T10:00:00Z",
+      updated_at: "2026-11-21T10:00:00Z",
+    };
+    expect(draftFromProfile(legacy).phoneNumber).toBe("");
   });
 });

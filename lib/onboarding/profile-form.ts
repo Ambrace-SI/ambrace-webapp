@@ -19,10 +19,30 @@ import {
 export const NAME_MAX_LENGTH = 100;
 export const SCHOOL_NAME_MAX_LENGTH = 150;
 export const SCHOOL_ADDRESS_MAX_LENGTH = 300;
+export const PHONE_MAX_LENGTH = 32;
+
+const PHONE_SEPARATORS = /[ ().-]/g;
+const INDIAN_MOBILE = /^0?([6-9][0-9]{9})$/;
+const INTERNATIONAL = /^\+[1-9][0-9]{7,14}$/;
+
+/**
+ * A typed mobile number in E.164 (+919876543210), or null if it is not one.
+ * Same rule as the backend (app/schemas/profile.py): a bare ten-digit mobile
+ * is Indian; any other country is written with its + code.
+ */
+export function toE164(typed: string): string | null {
+  const number = typed.replace(PHONE_SEPARATORS, "");
+  if (number.startsWith("+91") || !number.startsWith("+")) {
+    const indian = INDIAN_MOBILE.exec(number.replace(/^\+91/, ""));
+    return indian ? `+91${indian[1]}` : null;
+  }
+  return INTERNATIONAL.test(number) ? number : null;
+}
 
 export type ProfileDraft = {
   accountType: AccountType;
   name: string;
+  phoneNumber: string;
   classLevel: number | null;
   board: Board | null;
   schoolName: string;
@@ -32,6 +52,7 @@ export type ProfileDraft = {
 export const EMPTY_DRAFT: ProfileDraft = {
   accountType: "student",
   name: "",
+  phoneNumber: "",
   classLevel: null,
   board: null,
   schoolName: "",
@@ -43,6 +64,7 @@ export function draftFromProfile(profile: Profile): ProfileDraft {
   return {
     accountType: profile.account_type,
     name: profile.name,
+    phoneNumber: profile.phone_number ?? "",
     classLevel: profile.class_level,
     board: profile.board,
     schoolName: profile.school_name ?? "",
@@ -51,7 +73,10 @@ export function draftFromProfile(profile: Profile): ProfileDraft {
 }
 
 export type ProfileErrors = Partial<
-  Record<"name" | "classLevel" | "schoolName" | "schoolAddress", string>
+  Record<
+    "name" | "phoneNumber" | "classLevel" | "schoolName" | "schoolAddress",
+    string
+  >
 >;
 
 // Control characters, plus the characters that reorder text on screen. The
@@ -70,6 +95,12 @@ export function validateRequired(draft: ProfileDraft): ProfileErrors {
   } else if (UNSAFE.test(name)) {
     errors.name =
       "Your name has a character we can't use. Try typing it again.";
+  }
+
+  if (!draft.phoneNumber.trim()) {
+    errors.phoneNumber = "Enter your WhatsApp number.";
+  } else if (!toE164(draft.phoneNumber)) {
+    errors.phoneNumber = "Enter a valid mobile number.";
   }
 
   // A teacher's or parent's classes belong to their groups.
@@ -121,13 +152,22 @@ function blankToNull(value: string): string | null {
 /** The fields every save must carry for this kind of account. */
 function requiredFields(draft: ProfileDraft): ProfileUpdate {
   const name = draft.name.trim();
+  const phone_number = toE164(draft.phoneNumber);
+  if (phone_number === null) {
+    throw new Error("A valid phone number is required before saving.");
+  }
   if (isEducator(draft.accountType)) {
-    return { name, account_type: draft.accountType };
+    return { name, phone_number, account_type: draft.accountType };
   }
   if (draft.classLevel === null) {
     throw new Error("A class is required before the profile can be saved.");
   }
-  return { name, account_type: "student", class_level: draft.classLevel };
+  return {
+    name,
+    phone_number,
+    account_type: "student",
+    class_level: draft.classLevel,
+  };
 }
 
 /**

@@ -29,6 +29,7 @@ vi.mock("@/lib/api/axios", () => ({
 
 const PROFILE: Profile = {
   name: "Asha Rao",
+  phone_number: "+919876543210",
   account_type: "student",
   class_level: 9,
   board: "STATE_BOARD",
@@ -82,12 +83,14 @@ describe("the profile API client", () => {
 
     await result.current.mutateAsync({
       name: "Asha Rao",
+      phone_number: "+919876543210",
       account_type: "student",
       class_level: 10,
     });
 
     expect(api.put).toHaveBeenCalledWith("/api/v1/me", {
       name: "Asha Rao",
+      phone_number: "+919876543210",
       account_type: "student",
       class_level: 10,
     });
@@ -103,6 +106,7 @@ describe("the profile API client", () => {
     await expect(
       result.current.mutateAsync({
         name: "Asha Rao",
+        phone_number: "+919876543210",
         account_type: "student",
         class_level: 10,
       }),
