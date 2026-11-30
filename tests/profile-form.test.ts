@@ -295,7 +295,7 @@ describe("the WhatsApp number", () => {
 
   test("everyone needs one, and a bad one is named", () => {
     expect(validateRequired(draft({ phoneNumber: "" })).phoneNumber).toBe(
-      "Enter your WhatsApp number.",
+      "Enter your WhatsApp / phone number.",
     );
     expect(
       validateRequired(

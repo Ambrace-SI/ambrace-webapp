@@ -37,7 +37,7 @@ const COUNTRIES = [
  * list, which phones turn into their own picker).
  */
 export function PhoneField({
-  label = "WhatsApp number",
+  label = "WhatsApp / phone number",
   country,
   number,
   onChange,

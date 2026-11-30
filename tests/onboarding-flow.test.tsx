@@ -97,7 +97,9 @@ describe("step one: the name and the class", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByText("Tell us what to call you.")).toBeTruthy();
-    expect(screen.getByText("Enter your WhatsApp number.")).toBeTruthy();
+    expect(
+      screen.getByText("Enter your WhatsApp / phone number."),
+    ).toBeTruthy();
     expect(screen.getByText("Pick your class.")).toBeTruthy();
     expect(saveProfile).not.toHaveBeenCalled();
   });
@@ -139,7 +141,7 @@ describe("step one: the name and the class", () => {
       "  Asha Rao ",
     );
 
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -160,7 +162,7 @@ describe("step one: the name and the class", () => {
 
     await user.type(screen.getByLabelText("What should we call you?"), "Asha");
 
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -186,7 +188,7 @@ describe("the WhatsApp number", () => {
   test("a malformed number is refused beside the field and nothing is sent", async () => {
     const user = await renderFlow();
     await user.type(screen.getByLabelText("What should we call you?"), "Asha");
-    await user.type(screen.getByLabelText("WhatsApp number"), "12345");
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), "12345");
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -198,7 +200,10 @@ describe("the WhatsApp number", () => {
     const user = await renderFlow(NEW_STUDENT, "I'm a teacher");
     await user.type(screen.getByLabelText("What should we call you?"), "Meera");
     await user.selectOptions(screen.getByLabelText("Country code"), "GB");
-    await user.type(screen.getByLabelText("WhatsApp number"), "7400 123456");
+    await user.type(
+      screen.getByLabelText("WhatsApp / phone number"),
+      "7400 123456",
+    );
     await user.click(screen.getByRole("button", { name: "Finish" }));
 
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
@@ -213,7 +218,7 @@ describe("step two: the optional details", () => {
       screen.getByLabelText("What should we call you?"),
       "Asha Rao",
     );
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "A little more, if you like" });
@@ -292,7 +297,7 @@ describe("details of the flow", () => {
       screen.getByLabelText("What should we call you?"),
       "Asha Rao",
     );
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "A little more, if you like" });
@@ -369,7 +374,7 @@ describe("details of the flow", () => {
 
     await user.type(screen.getByLabelText("What should we call you?"), "Asha");
 
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -448,7 +453,7 @@ describe("what analytics is told", () => {
       screen.getByLabelText("What should we call you?"),
       "Asha Rao",
     );
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "A little more, if you like" });
@@ -485,7 +490,7 @@ describe("what analytics is told", () => {
       screen.getByLabelText("What should we call you?"),
       "Asha Rao",
     );
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("alert");
@@ -547,7 +552,7 @@ describe("the first question: who the account is for", () => {
       screen.getByLabelText("What should we call you?"),
       "Meera Sharma",
     );
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("button", { name: "Finish" }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/teach"));
@@ -563,7 +568,7 @@ describe("the first question: who the account is for", () => {
 
     await user.type(screen.getByLabelText("What should we call you?"), "Anita");
 
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("button", { name: "Finish" }));
 
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
@@ -592,7 +597,7 @@ describe("the first question: who the account is for", () => {
     });
     const user = await renderFlow();
     await user.type(screen.getByLabelText("What should we call you?"), "Riya");
-    await user.type(screen.getByLabelText("WhatsApp number"), PHONE);
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "A little more, if you like" });

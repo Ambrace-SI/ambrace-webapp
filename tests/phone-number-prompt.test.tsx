@@ -70,7 +70,9 @@ test("an account without a number is asked for one, and cannot close the window"
   expect(
     (screen.getByLabelText("Country code") as HTMLSelectElement).value,
   ).toBe("IN");
-  expect(document.activeElement).toBe(screen.getByLabelText("Phone number"));
+  expect(document.activeElement).toBe(
+    screen.getByLabelText("WhatsApp / phone number"),
+  );
 });
 
 test("an account with a number, or still onboarding, is not asked", () => {
@@ -86,7 +88,10 @@ test("an account with a number, or still onboarding, is not asked", () => {
 test("saving sends the profile as it was with the number added, and closes", async () => {
   const user = renderPrompt(OLD_ACCOUNT);
 
-  await user.type(screen.getByLabelText("Phone number"), "98765 43210");
+  await user.type(
+    screen.getByLabelText("WhatsApp / phone number"),
+    "98765 43210",
+  );
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(prompt()).toBeNull());
@@ -104,7 +109,7 @@ test("saving sends the profile as it was with the number added, and closes", asy
 test("a malformed number is refused and nothing is sent", async () => {
   const user = renderPrompt(OLD_ACCOUNT);
 
-  await user.type(screen.getByLabelText("Phone number"), "12345");
+  await user.type(screen.getByLabelText("WhatsApp / phone number"), "12345");
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   expect(screen.getByText("Enter a valid mobile number.")).toBeTruthy();

@@ -72,7 +72,6 @@ function PhoneNumberForm({ profile }: { profile: Profile }) {
       <DialogTitle>Enter your WhatsApp / phone number</DialogTitle>
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <PhoneField
-        label="Phone number"
         country={draft.phoneCountry}
         number={draft.phoneNumber}
         onChange={(changes) => {

@@ -52,11 +52,11 @@ type Detail = {
   /** Another field this editor also fills in, whose problems it shows. */
   alsoChecks?: keyof ProfileErrors;
   label: string;
-  description: string;
+  description?: string;
   /** The saved value as the row shows it, or null when there is none. */
   shown: (profile: Profile) => string | null;
   /** Said in place of the description while it is being changed. */
-  whileEditing: string;
+  whileEditing?: string;
   Editor: ComponentType<EditorProps>;
 };
 
@@ -132,11 +132,9 @@ const DETAILS: Detail[] = [
   },
   {
     key: "phoneNumber",
-    label: "WhatsApp number",
-    description: "Only you can see it. Teachers and parents never do.",
+    label: "WhatsApp / phone number",
     shown: (profile) =>
       profile.phone_number ? formatPhone(profile.phone_number) : null,
-    whileEditing: "Only you can see it. Teachers and parents never do.",
     Editor: ({ draft, update, error }) => (
       <PhoneField
         country={draft.phoneCountry}

@@ -412,7 +412,7 @@ describe("Profile", () => {
 
     expect(within(row("Name")).getByText("Asha Rao")).toBeTruthy();
     expect(
-      within(row("WhatsApp number")).getByText("+91 98765 43210"),
+      within(row("WhatsApp / phone number")).getByText("+91 98765 43210"),
     ).toBeTruthy();
     expect(within(row("Class")).getByText("Class 9")).toBeTruthy();
     expect(within(row("Board")).getByText("CBSE")).toBeTruthy();
@@ -440,8 +440,8 @@ describe("Profile", () => {
 
 test("a new WhatsApp number is saved in international form", async () => {
   renderSettings("profile");
-  await press("Edit whatsapp number");
-  const field = screen.getByLabelText("WhatsApp number");
+  await press("Edit whatsapp / phone number");
+  const field = screen.getByLabelText("WhatsApp / phone number");
 
   expect((field as HTMLInputElement).value).toBe("9876543210");
   await user().selectOptions(screen.getByLabelText("Country code"), "GB");

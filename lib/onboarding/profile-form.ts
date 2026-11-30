@@ -113,7 +113,7 @@ export function validateRequired(draft: ProfileDraft): ProfileErrors {
   }
 
   if (!draft.phoneNumber.trim()) {
-    errors.phoneNumber = "Enter your WhatsApp number.";
+    errors.phoneNumber = "Enter your WhatsApp / phone number.";
   } else if (!toE164(draft.phoneNumber, draft.phoneCountry)) {
     errors.phoneNumber = "Enter a valid mobile number.";
   }
