@@ -26,6 +26,7 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/forms/fields";
+import { PhoneField } from "@/components/forms/phone-field";
 import { Button } from "@/components/ui/button";
 import { track } from "@/lib/analytics/events";
 import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
@@ -38,7 +39,6 @@ import {
   SCHOOL_ADDRESS_MAX_LENGTH,
   SCHOOL_NAME_MAX_LENGTH,
   NAME_MAX_LENGTH,
-  PHONE_MAX_LENGTH,
   hasErrors,
   suggestedName,
   toProfileUpdate,
@@ -317,20 +317,11 @@ function OnboardingSteps({
                 }
               />
 
-              <TextField
-                label="WhatsApp number"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="98765 43210"
-                maxLength={PHONE_MAX_LENGTH}
-                value={draft.phoneNumber}
-                onChange={(event) =>
-                  update({ phoneNumber: event.target.value })
-                }
+              <PhoneField
+                country={draft.phoneCountry}
+                number={draft.phoneNumber}
+                onChange={update}
                 error={errors.phoneNumber}
-                hint="Only you can see it. Outside India? Start with your country code."
               />
 
               {educator ? null : (

@@ -11,6 +11,7 @@ import {
   draftFromProfile,
   hasErrors,
   suggestedName,
+  formatPhone,
   toE164,
   toProfileUpdate,
   validateOptional,
@@ -215,7 +216,8 @@ describe("a saved profile, opened for editing", () => {
     expect(draftFromProfile(SAVED)).toEqual({
       accountType: "student",
       name: "Asha Rao",
-      phoneNumber: "+919876543210",
+      phoneCountry: "IN",
+      phoneNumber: "9876543210",
       classLevel: 9,
       board: "CBSE",
       schoolName: "DPS",
@@ -253,22 +255,43 @@ describe("a saved profile, opened for editing", () => {
 
 describe("the WhatsApp number", () => {
   test.each([
-    ["9876543210", "+919876543210"],
-    ["98765 43210", "+919876543210"],
-    ["098765-43210", "+919876543210"],
-    ["+91 98765 43210", "+919876543210"],
-    ["+44 7400 123456", "+447400123456"],
-    ["+1 (650) 253-0000", "+16502530000"],
-  ])("%s is sent as %s", (typed, e164) => {
-    expect(toE164(typed)).toBe(e164);
+    ["9876543210", "IN", "+919876543210"],
+    ["98765 43210", "IN", "+919876543210"],
+    ["098765-43210", "IN", "+919876543210"],
+    ["7400 123456", "GB", "+447400123456"],
+    ["(650) 253-0000", "US", "+16502530000"],
+  ] as const)("%s in %s is sent as %s", (typed, country, e164) => {
+    expect(toE164(typed, country)).toBe(e164);
   });
 
-  test.each(["", "12345", "1234567890", "+91 12345 67890", "+0123456789"])(
-    "%s is not a mobile number",
+  test.each(["", "12345", "1234567890", "022 2345 6789"])(
+    "%s is not an Indian mobile number",
     (typed) => {
-      expect(toE164(typed)).toBeNull();
+      expect(toE164(typed, "IN")).toBeNull();
     },
   );
+
+  test("a saved number is shown with its country code", () => {
+    expect(formatPhone("+919876543210")).toBe("+91 98765 43210");
+  });
+
+  test("a saved number opens for editing as its country and the rest", () => {
+    const draft = draftFromProfile({
+      name: "Asha Rao",
+      phone_number: "+447400123456",
+      account_type: "student",
+      class_level: 9,
+      board: null,
+      school_name: null,
+      school_address: null,
+      created_at: "2026-11-21T10:00:00Z",
+      updated_at: "2026-11-21T10:00:00Z",
+    });
+    expect([draft.phoneCountry, draft.phoneNumber]).toEqual([
+      "GB",
+      "7400123456",
+    ]);
+  });
 
   test("everyone needs one, and a bad one is named", () => {
     expect(validateRequired(draft({ phoneNumber: "" })).phoneNumber).toBe(

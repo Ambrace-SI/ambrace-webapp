@@ -176,6 +176,13 @@ describe("step one: the name and the class", () => {
 });
 
 describe("the WhatsApp number", () => {
+  test("the country code starts on India", async () => {
+    await renderFlow();
+
+    const code = screen.getByLabelText("Country code") as HTMLSelectElement;
+    expect(code.value).toBe("IN");
+  });
+
   test("a malformed number is refused beside the field and nothing is sent", async () => {
     const user = await renderFlow();
     await user.type(screen.getByLabelText("What should we call you?"), "Asha");
@@ -190,10 +197,8 @@ describe("the WhatsApp number", () => {
   test("another country's number is sent with its code", async () => {
     const user = await renderFlow(NEW_STUDENT, "I'm a teacher");
     await user.type(screen.getByLabelText("What should we call you?"), "Meera");
-    await user.type(
-      screen.getByLabelText("WhatsApp number"),
-      "+44 7400 123456",
-    );
+    await user.selectOptions(screen.getByLabelText("Country code"), "GB");
+    await user.type(screen.getByLabelText("WhatsApp number"), "7400 123456");
     await user.click(screen.getByRole("button", { name: "Finish" }));
 
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());

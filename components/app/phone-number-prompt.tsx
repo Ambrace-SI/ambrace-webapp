@@ -2,22 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 
-import {
-  FormMessage,
-  SubmitButton,
-  TextField,
-} from "@/components/forms/fields";
+import { FormMessage, SubmitButton } from "@/components/forms/fields";
+import { PhoneField } from "@/components/forms/phone-field";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { leaveAmbrace } from "@/lib/app/sign-out";
 import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
 import {
-  PHONE_MAX_LENGTH,
   draftFromProfile,
   toProfileUpdate,
   validateRequired,
@@ -37,6 +28,14 @@ export function PhoneNumberPrompt() {
   return (
     <Dialog open={missing}>
       <DialogContent
+        aria-describedby={undefined}
+        // The cursor starts in the number, not on the country code before it.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement)
+            .querySelector<HTMLInputElement>('input[name="phone"]')
+            ?.focus();
+        }}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
       >
@@ -70,29 +69,17 @@ function PhoneNumberForm({ profile }: { profile: Profile }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
-        <DialogTitle>Add your WhatsApp number</DialogTitle>
-        <DialogDescription>
-          Every Ambrace account now needs a mobile number. Only you can see it;
-          teachers and parents never do.
-        </DialogDescription>
-      </div>
+      <DialogTitle>Enter your WhatsApp / phone number</DialogTitle>
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
-      <TextField
-        label="WhatsApp number"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        placeholder="98765 43210"
-        maxLength={PHONE_MAX_LENGTH}
-        value={draft.phoneNumber}
-        onChange={(event) => {
-          setDraft({ ...draft, phoneNumber: event.target.value });
+      <PhoneField
+        label="Phone number"
+        country={draft.phoneCountry}
+        number={draft.phoneNumber}
+        onChange={(changes) => {
+          setDraft({ ...draft, ...changes });
           setError(undefined);
         }}
         error={error}
-        hint="Outside India? Start with your country code."
       />
       <div className="flex flex-col gap-2">
         <SubmitButton

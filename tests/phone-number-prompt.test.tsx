@@ -46,7 +46,9 @@ function renderPrompt(me: Me) {
 }
 
 const prompt = () =>
-  screen.queryByRole("dialog", { name: "Add your WhatsApp number" });
+  screen.queryByRole("dialog", {
+    name: "Enter your WhatsApp / phone number",
+  });
 
 beforeEach(() => {
   saveProfile.mockReset();
@@ -63,6 +65,12 @@ test("an account without a number is asked for one, and cannot close the window"
   await user.keyboard("{Escape}");
 
   expect(prompt()).toBeTruthy();
+  // Just the question and the field, India's code to begin with.
+  expect(prompt()!.querySelector("p")).toBeNull();
+  expect(
+    (screen.getByLabelText("Country code") as HTMLSelectElement).value,
+  ).toBe("IN");
+  expect(document.activeElement).toBe(screen.getByLabelText("Phone number"));
 });
 
 test("an account with a number, or still onboarding, is not asked", () => {
@@ -78,7 +86,7 @@ test("an account with a number, or still onboarding, is not asked", () => {
 test("saving sends the profile as it was with the number added, and closes", async () => {
   const user = renderPrompt(OLD_ACCOUNT);
 
-  await user.type(screen.getByLabelText("WhatsApp number"), "98765 43210");
+  await user.type(screen.getByLabelText("Phone number"), "98765 43210");
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(prompt()).toBeNull());
@@ -96,7 +104,7 @@ test("saving sends the profile as it was with the number added, and closes", asy
 test("a malformed number is refused and nothing is sent", async () => {
   const user = renderPrompt(OLD_ACCOUNT);
 
-  await user.type(screen.getByLabelText("WhatsApp number"), "12345");
+  await user.type(screen.getByLabelText("Phone number"), "12345");
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   expect(screen.getByText("Enter a valid mobile number.")).toBeTruthy();

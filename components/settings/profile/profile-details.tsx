@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ChoiceChips } from "@/components/forms/choice-chips";
 import { TextAreaField, TextField } from "@/components/forms/fields";
+import { PhoneField } from "@/components/forms/phone-field";
 import { EditForm } from "@/components/settings/edit-form";
 import {
   RowButton,
@@ -17,7 +18,7 @@ import { httpStatus, isSignedOutError } from "@/lib/api/errors";
 import { useSaveProfile } from "@/lib/hooks/use-me";
 import {
   NAME_MAX_LENGTH,
-  PHONE_MAX_LENGTH,
+  formatPhone,
   SCHOOL_ADDRESS_MAX_LENGTH,
   SCHOOL_NAME_MAX_LENGTH,
   draftFromProfile,
@@ -133,18 +134,14 @@ const DETAILS: Detail[] = [
     key: "phoneNumber",
     label: "WhatsApp number",
     description: "Only you can see it. Teachers and parents never do.",
-    shown: (profile) => profile.phone_number,
-    whileEditing: "Outside India? Start with your country code, like +44.",
+    shown: (profile) =>
+      profile.phone_number ? formatPhone(profile.phone_number) : null,
+    whileEditing: "Only you can see it. Teachers and parents never do.",
     Editor: ({ draft, update, error }) => (
-      <TextField
-        label="WhatsApp number"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        maxLength={PHONE_MAX_LENGTH}
-        value={draft.phoneNumber}
-        onChange={(event) => update({ phoneNumber: event.target.value })}
+      <PhoneField
+        country={draft.phoneCountry}
+        number={draft.phoneNumber}
+        onChange={update}
         error={error}
       />
     ),

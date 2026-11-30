@@ -1,4 +1,9 @@
 import {
+  parsePhoneNumberFromString,
+  type CountryCode,
+} from "libphonenumber-js/mobile";
+
+import {
   BOARDS,
   MAX_CLASS_LEVEL,
   MIN_CLASS_LEVEL,
@@ -21,27 +26,27 @@ export const SCHOOL_NAME_MAX_LENGTH = 150;
 export const SCHOOL_ADDRESS_MAX_LENGTH = 300;
 export const PHONE_MAX_LENGTH = 32;
 
-const PHONE_SEPARATORS = /[ ().-]/g;
-const INDIAN_MOBILE = /^0?([6-9][0-9]{9})$/;
-const INTERNATIONAL = /^\+[1-9][0-9]{7,14}$/;
+export const DEFAULT_PHONE_COUNTRY: CountryCode = "IN";
 
 /**
- * A typed mobile number in E.164 (+919876543210), or null if it is not one.
- * Same rule as the backend (app/schemas/profile.py): a bare ten-digit mobile
- * is Indian; any other country is written with its + code.
+ * The number typed for the chosen country, in E.164 (+919876543210), or null
+ * if it is not a valid mobile number there. The backend checks it again.
  */
-export function toE164(typed: string): string | null {
-  const number = typed.replace(PHONE_SEPARATORS, "");
-  if (number.startsWith("+91") || !number.startsWith("+")) {
-    const indian = INDIAN_MOBILE.exec(number.replace(/^\+91/, ""));
-    return indian ? `+91${indian[1]}` : null;
-  }
-  return INTERNATIONAL.test(number) ? number : null;
+export function toE164(number: string, country: CountryCode): string | null {
+  const parsed = parsePhoneNumberFromString(number, country);
+  return parsed?.isValid() ? parsed.number : null;
+}
+
+/** A saved number as people write it: +91 98765 43210. */
+export function formatPhone(e164: string): string {
+  return parsePhoneNumberFromString(e164)?.formatInternational() ?? e164;
 }
 
 export type ProfileDraft = {
   accountType: AccountType;
   name: string;
+  phoneCountry: CountryCode;
+  /** The number without the country code. */
   phoneNumber: string;
   classLevel: number | null;
   board: Board | null;
@@ -52,6 +57,7 @@ export type ProfileDraft = {
 export const EMPTY_DRAFT: ProfileDraft = {
   accountType: "student",
   name: "",
+  phoneCountry: DEFAULT_PHONE_COUNTRY,
   phoneNumber: "",
   classLevel: null,
   board: null,
@@ -59,12 +65,21 @@ export const EMPTY_DRAFT: ProfileDraft = {
   schoolAddress: "",
 };
 
+/** A saved number split into its country and the rest, for editing. */
+function phoneDraft(e164: string | null) {
+  const parsed = e164 ? parsePhoneNumberFromString(e164) : undefined;
+  return {
+    phoneCountry: parsed?.country ?? DEFAULT_PHONE_COUNTRY,
+    phoneNumber: parsed?.nationalNumber ?? "",
+  };
+}
+
 /** A saved profile, laid out the way the forms hold it while it is edited. */
 export function draftFromProfile(profile: Profile): ProfileDraft {
   return {
     accountType: profile.account_type,
     name: profile.name,
-    phoneNumber: profile.phone_number ?? "",
+    ...phoneDraft(profile.phone_number),
     classLevel: profile.class_level,
     board: profile.board,
     schoolName: profile.school_name ?? "",
@@ -99,7 +114,7 @@ export function validateRequired(draft: ProfileDraft): ProfileErrors {
 
   if (!draft.phoneNumber.trim()) {
     errors.phoneNumber = "Enter your WhatsApp number.";
-  } else if (!toE164(draft.phoneNumber)) {
+  } else if (!toE164(draft.phoneNumber, draft.phoneCountry)) {
     errors.phoneNumber = "Enter a valid mobile number.";
   }
 
@@ -152,7 +167,7 @@ function blankToNull(value: string): string | null {
 /** The fields every save must carry for this kind of account. */
 function requiredFields(draft: ProfileDraft): ProfileUpdate {
   const name = draft.name.trim();
-  const phone_number = toE164(draft.phoneNumber);
+  const phone_number = toE164(draft.phoneNumber, draft.phoneCountry);
   if (phone_number === null) {
     throw new Error("A valid phone number is required before saving.");
   }
