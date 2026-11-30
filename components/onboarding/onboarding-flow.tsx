@@ -13,7 +13,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
 } from "react";
 
@@ -205,7 +205,7 @@ function OnboardingSteps({
     }
   }
 
-  async function submitBasics(event: FormEvent<HTMLFormElement>) {
+  async function submitBasics(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const problems = validateRequired(draft);
     setErrors(problems);
@@ -225,7 +225,7 @@ function OnboardingSteps({
     else setStep("extras");
   }
 
-  async function submitExtras(event: FormEvent<HTMLFormElement>) {
+  async function submitExtras(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const problems = validateOptional(draft);
     setErrors(problems);

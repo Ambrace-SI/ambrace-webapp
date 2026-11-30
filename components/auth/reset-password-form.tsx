@@ -2,7 +2,7 @@
 
 import { confirmResetPassword, resetPassword, signIn } from "aws-amplify/auth";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { AuthHeading } from "@/components/auth/auth-shell";
 import { CODE_LENGTH, CodeField } from "@/components/auth/code-field";
@@ -32,7 +32,7 @@ export function ResetPasswordForm() {
   const [formError, setFormError] = useState<string>();
   const [pending, setPending] = useState(false);
 
-  async function requestCode(event: FormEvent<HTMLFormElement>) {
+  async function requestCode(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(undefined);
     if (!looksLikeEmail(email)) {
@@ -55,7 +55,7 @@ export function ResetPasswordForm() {
     setPending(false);
   }
 
-  async function chooseNewPassword(event: FormEvent<HTMLFormElement>) {
+  async function chooseNewPassword(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(undefined);
 

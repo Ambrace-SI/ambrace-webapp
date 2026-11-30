@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { FormMessage, SubmitButton } from "@/components/forms/fields";
 import { PhoneField } from "@/components/forms/phone-field";
@@ -51,7 +51,7 @@ function PhoneNumberForm({ profile }: { profile: Profile }) {
   const [error, setError] = useState<string>();
   const [formError, setFormError] = useState<string>();
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const problem = validateRequired(draft).phoneNumber;
     setError(problem);

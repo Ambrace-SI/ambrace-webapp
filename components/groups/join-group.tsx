@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 
 import {
@@ -63,7 +63,7 @@ function CodeForm({
   const [code, setCode] = useState("");
   const [error, setError] = useState(initialError);
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     const cleaned = cleanCode(code);
     if (cleaned.length !== 6) {

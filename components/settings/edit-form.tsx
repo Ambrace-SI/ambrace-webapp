@@ -3,7 +3,7 @@
 import {
   useEffect,
   useRef,
-  type FormEvent,
+  type SubmitEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -46,7 +46,7 @@ export function EditForm({
       ?.focus();
   }, []);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!pending) onSubmit();
   }

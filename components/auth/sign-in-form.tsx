@@ -3,7 +3,7 @@
 import { signIn, signInWithRedirect } from "aws-amplify/auth";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { AuthHeading } from "@/components/auth/auth-shell";
 import { GoogleButton, OrDivider } from "@/components/auth/google-button";
@@ -63,7 +63,7 @@ export function SignInForm() {
     }
   }
 
-  async function signInWithEmail(event: FormEvent<HTMLFormElement>) {
+  async function signInWithEmail(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(undefined);
 

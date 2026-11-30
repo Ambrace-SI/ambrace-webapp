@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 
 import { BackLink } from "@/components/app/back-link";
@@ -137,7 +137,7 @@ function AssignForm({
   const [failed, setFailed] = useState<string>();
   const noun = membersNoun(educatorTypeOf(me?.profile));
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const selection = setup.resolved;
     if (!selection || create.isPending) return;
