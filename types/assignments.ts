@@ -109,6 +109,7 @@ export type ClassInsightState = {
   /** Finished vivas by students now in the group, out of member_count. */
   results_count: number;
   member_count: number;
+  /** Finished vivas needed: 3, or everyone in a group smaller than that. */
   min_results: number;
   /** Results changed since the insight was written; new_results arrived. */
   is_stale: boolean;

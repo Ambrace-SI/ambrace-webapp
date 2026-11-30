@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import type {
   ClassInsight as Insight,
+  ClassInsightState,
   InsightStudent,
   InsightTheme,
 } from "@/types/assignments";
@@ -36,6 +37,44 @@ const DATE = new Intl.DateTimeFormat("en-IN", {
 
 function students(count: number): string {
   return count === 1 ? "1 student" : `${count} students`;
+}
+
+/** "1 student's report", "3 students' reports". */
+function reportsOf(count: number): string {
+  return count === 1 ? "1 student's report" : `${count} students' reports`;
+}
+
+type Progress = Pick<
+  ClassInsightState,
+  "results_count" | "member_count" | "min_results"
+>;
+
+/**
+ * The server asks for 3 finished vivas, or for everyone in a group smaller
+ * than that (a parent's own children), so the wording follows `min_results`.
+ */
+function waitingText(state: Progress): string {
+  const {
+    results_count: done,
+    member_count: members,
+    min_results: needed,
+  } = state;
+  if (needed >= members) {
+    return members === 1
+      ? "Ready once your student has finished."
+      : `Ready once all ${members} students have finished. ${done} so far.`;
+  }
+  return `Ready once ${needed} students have finished. ${done} so far.`;
+}
+
+function readyText(state: Progress): string {
+  const { results_count: done, member_count: members } = state;
+  if (done >= members) {
+    return members === 1
+      ? "Your student has finished. You can write it now."
+      : `All ${members} have finished. You can write it now.`;
+  }
+  return `${done} of ${members} have finished. You can write it now, and refresh it as more finish.`;
 }
 
 /**
@@ -95,7 +134,7 @@ export function ClassInsight({
           </h2>
           <p className="text-sm text-muted-foreground">
             {data.insight
-              ? `From ${students(data.insight.based_on)}' reports · ${DATE.format(new Date(data.insight.generated_at))}`
+              ? `From ${reportsOf(data.insight.based_on)} · ${DATE.format(new Date(data.insight.generated_at))}`
               : "What the class understood, what it's missing, and what to teach next."}
           </p>
         </div>
@@ -115,19 +154,21 @@ export function ClassInsight({
         ) : null}
       </header>
 
-      {data.insight && data.is_stale && data.new_results > 0 ? (
+      {data.insight && data.is_stale ? (
         <p className="text-sm" role="status">
-          {data.new_results === 1
-            ? "1 more student has finished since this was written."
-            : `${data.new_results} more students have finished since this was written.`}
+          {data.new_results === 0
+            ? // Someone left, or a newer model or prompt is in use.
+              "The class has changed since this was written. Refresh to update it."
+            : data.new_results === 1
+              ? "1 more student has finished since this was written."
+              : `${data.new_results} more students have finished since this was written.`}
         </p>
       ) : null}
 
       {writing && !data.insight ? (
         <div className="flex flex-col gap-3" role="status">
           <span className="text-sm text-muted-foreground">
-            Reading {students(data.results_count)}&apos; reports. This takes a
-            few seconds.
+            Reading {reportsOf(data.results_count)}. This takes a few seconds.
           </span>
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />
@@ -141,20 +182,14 @@ export function ClassInsight({
         />
       ) : data.status === "ready_to_generate" ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted-foreground">
-            {data.results_count} of {data.member_count} have finished. You can
-            write it now, and refresh it as more finish.
-          </p>
+          <p className="text-sm text-muted-foreground">{readyText(data)}</p>
           <Button size="touch" onClick={() => void write()}>
             <SparklesIcon aria-hidden="true" />
             Get class insight
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Ready once {data.min_results} students have finished.{" "}
-          {data.results_count} so far.
-        </p>
+        <p className="text-sm text-muted-foreground">{waitingText(data)}</p>
       )}
     </section>
   );

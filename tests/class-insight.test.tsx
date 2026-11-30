@@ -136,6 +136,50 @@ describe("the class insight", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  test("a one-student group waits for that student, not for three", async () => {
+    groupsApi.getClassInsight.mockResolvedValue({
+      ...NONE,
+      status: "not_enough_results",
+      results_count: 0,
+      member_count: 1,
+      min_results: 1,
+    });
+    renderCard(0);
+
+    await screen.findByText("Ready once your student has finished.");
+    expect(screen.queryByText(/3 students/)).toBeNull();
+  });
+
+  test("a small group waits for everyone in it", async () => {
+    groupsApi.getClassInsight.mockResolvedValue({
+      ...NONE,
+      status: "not_enough_results",
+      results_count: 1,
+      member_count: 2,
+      min_results: 2,
+    });
+    renderCard(1);
+
+    await screen.findByText(
+      "Ready once all 2 students have finished. 1 so far.",
+    );
+  });
+
+  test("once everyone has finished it doesn't promise more", async () => {
+    groupsApi.getClassInsight.mockResolvedValue({
+      ...NONE,
+      results_count: 1,
+      member_count: 1,
+      min_results: 1,
+    });
+    renderCard(1);
+
+    await screen.findByText("Your student has finished. You can write it now.");
+    expect(
+      screen.getByRole("button", { name: "Get class insight" }),
+    ).toBeTruthy();
+  });
+
   test("is written on request and then shows the teacher's view", async () => {
     groupsApi.getClassInsight.mockResolvedValue(NONE);
     groupsApi.generateClassInsight.mockResolvedValue(READY);
@@ -190,6 +234,35 @@ describe("the class insight", () => {
     });
     expect(await screen.findByText(/From 3 students' reports/)).toBeTruthy();
     expect(screen.queryByText(/more student has finished/)).toBeNull();
+  });
+
+  test("one student's insight reads naturally", async () => {
+    groupsApi.getClassInsight.mockResolvedValue({
+      ...READY,
+      results_count: 1,
+      member_count: 1,
+      min_results: 1,
+      insight: { ...READY.insight!, based_on: 1 },
+    });
+    renderCard(1);
+
+    expect(await screen.findByText(/From 1 student's report ·/)).toBeTruthy();
+  });
+
+  test("says why a refresh is offered when no one new has finished", async () => {
+    groupsApi.getClassInsight.mockResolvedValue({
+      ...READY,
+      is_stale: true,
+      new_results: 0,
+    });
+    renderCard();
+
+    expect(
+      await screen.findByText(
+        "The class has changed since this was written. Refresh to update it.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Refresh/ })).toBeTruthy();
   });
 
   test("a failed attempt says so and can be tried again", async () => {
