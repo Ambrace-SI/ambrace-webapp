@@ -95,9 +95,12 @@ export function AssignViva() {
           Set a viva
         </h1>
         <p className="max-w-lg text-muted-foreground">
-          Pick a chapter, and topics if you want to narrow it. Everyone in{" "}
-          {group.name} sees it on their home page and takes it when they are
-          ready.
+          Pick a{" "}
+          {group.class_level === null
+            ? "chapter"
+            : `Class ${group.class_level} chapter`}
+          , and topics if you want to narrow it. Everyone in {group.name} sees
+          it on their home page and takes it when they are ready.
         </p>
       </header>
 

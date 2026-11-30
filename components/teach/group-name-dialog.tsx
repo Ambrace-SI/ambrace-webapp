@@ -16,9 +16,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { track } from "@/lib/analytics/events";
+import { httpStatus } from "@/lib/api/errors";
 import { teachGroupPath } from "@/lib/auth/routes";
 import { newGroupDialog } from "@/lib/groups/new-group-dialog";
 import { useCreateGroup, useRenameGroup } from "@/lib/groups/use-groups";
+import { educatorTypeOf } from "@/lib/groups/wording";
+import { useMe } from "@/lib/hooks/use-me";
 import { GROUP_NAME_MAX_LENGTH } from "@/types/groups";
 import { CLASS_LEVELS } from "@/types/profile";
 
@@ -39,14 +42,17 @@ function nameProblem(name: string): string | undefined {
   return undefined;
 }
 
+const CLASS_MISSING = "Pick the class this group is for.";
+
 const SAVE_FAILED =
   "We couldn't save that. Check your connection and try again.";
 
 /**
- * Creating a group asks for as little as possible: a name, and the class if
- * the whole group shares one. A parent's group often spans classes, so the
- * class can be left out. Once created, the teacher lands on the group, where
- * the invite link is waiting.
+ * Creating a group asks for as little as possible: a name and the class.
+ * A teacher's group is one class, so the class is required and every viva
+ * set there takes it from the group. A parent's group often spans classes,
+ * so for a parent it can be left out. Once created, the educator lands on
+ * the group, where the invite link is waiting.
  */
 export function NewGroupDialog() {
   const open = useSyncExternalStore(
@@ -70,16 +76,22 @@ export function NewGroupDialog() {
 function NewGroupForm() {
   const router = useRouter();
   const create = useCreateGroup();
+  const { data: me } = useMe();
+  const classRequired = educatorTypeOf(me?.profile) === "teacher";
   const [name, setName] = useState("");
   const [classLevel, setClassLevel] = useState<number | null>(null);
   const [error, setError] = useState<string>();
+  const [classError, setClassError] = useState<string>();
   const [formError, setFormError] = useState<string>();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const problem = nameProblem(name);
+    const classProblem =
+      classRequired && classLevel === null ? CLASS_MISSING : undefined;
     setError(problem);
-    if (problem) return;
+    setClassError(classProblem);
+    if (problem || classProblem) return;
     setFormError(undefined);
     try {
       const group = await create.mutateAsync({
@@ -89,8 +101,14 @@ function NewGroupForm() {
       track("group_created", { class_level: classLevel });
       newGroupDialog.close();
       router.push(teachGroupPath(group.group_id));
-    } catch {
-      setFormError(SAVE_FAILED);
+    } catch (failure) {
+      // The server's 422 means it wants a class this form thought optional,
+      // e.g. the account was switched to teacher in another tab.
+      if (httpStatus(failure) === 422 && classLevel === null) {
+        setClassError(CLASS_MISSING);
+      } else {
+        setFormError(SAVE_FAILED);
+      }
     }
   }
 
@@ -118,9 +136,13 @@ function NewGroupForm() {
         legend="Class"
         options={CLASS_OPTIONS}
         value={classLevel}
-        onChange={setClassLevel}
+        onChange={(level) => {
+          setClassLevel(level);
+          setClassError(undefined);
+        }}
         columns="grid-cols-4"
-        optional
+        optional={!classRequired}
+        error={classError}
       />
       <SubmitButton
         variant="ember"

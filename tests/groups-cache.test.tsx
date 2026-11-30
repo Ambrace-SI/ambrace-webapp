@@ -37,7 +37,6 @@ const viva = (assignment_id: string): Assignment => ({
   due_on: null,
   created_at: "2026-11-25T10:00:00Z",
   completed_count: 0,
-  average_score: null,
 });
 
 function setUp() {
