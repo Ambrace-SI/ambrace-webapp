@@ -9,7 +9,7 @@ import {
 } from "aws-amplify/auth";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { AuthHeading } from "@/components/auth/auth-shell";
 import { CODE_LENGTH, CodeField } from "@/components/auth/code-field";
@@ -83,7 +83,7 @@ export function SignUpForm() {
     }
   }
 
-  async function createAccount(event: FormEvent<HTMLFormElement>) {
+  async function createAccount(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice(undefined);
 

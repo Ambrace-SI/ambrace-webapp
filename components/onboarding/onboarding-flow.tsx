@@ -13,7 +13,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
 } from "react";
 
@@ -26,6 +26,7 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/forms/fields";
+import { PhoneField } from "@/components/forms/phone-field";
 import { Button } from "@/components/ui/button";
 import { track } from "@/lib/analytics/events";
 import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
@@ -204,7 +205,7 @@ function OnboardingSteps({
     }
   }
 
-  async function submitBasics(event: FormEvent<HTMLFormElement>) {
+  async function submitBasics(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const problems = validateRequired(draft);
     setErrors(problems);
@@ -224,7 +225,7 @@ function OnboardingSteps({
     else setStep("extras");
   }
 
-  async function submitExtras(event: FormEvent<HTMLFormElement>) {
+  async function submitExtras(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const problems = validateOptional(draft);
     setErrors(problems);
@@ -314,6 +315,13 @@ function OnboardingSteps({
                     ? "For example, Mrs Sharma or Riya's mother."
                     : "Your examiner will greet you by this name."
                 }
+              />
+
+              <PhoneField
+                country={draft.phoneCountry}
+                number={draft.phoneNumber}
+                onChange={update}
+                error={errors.phoneNumber}
               />
 
               {educator ? null : (

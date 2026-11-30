@@ -78,6 +78,7 @@ const TEACHER: Me = {
   onboarding_complete: true,
   profile: {
     name: "Meera Sharma",
+    phone_number: "+919876543210",
     account_type: "teacher",
     class_level: null,
     board: null,

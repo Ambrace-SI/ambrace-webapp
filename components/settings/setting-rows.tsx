@@ -46,7 +46,8 @@ export function SettingRow({
   editor,
 }: {
   label: string;
-  description: ReactNode;
+  /** Leave out when the label says it all. */
+  description?: ReactNode;
   /** What it is set to now. Leave out for a row that is only an action. */
   value?: ReactNode;
   action?: ReactNode;
@@ -56,7 +57,11 @@ export function SettingRow({
   const words = (
     <div className="flex min-w-0 flex-col gap-0.5">
       <p className="font-medium">{label}</p>
-      <p className="text-sm text-pretty text-muted-foreground">{description}</p>
+      {description ? (
+        <p className="text-sm text-pretty text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 

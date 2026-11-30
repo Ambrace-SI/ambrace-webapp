@@ -1,7 +1,12 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import { Suspense, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  Suspense,
+  useState,
+  type CSSProperties,
+  type SubmitEvent,
+} from "react";
 
 import { WelcomeMark } from "@/components/brand/welcome-mark";
 import { FormMessage } from "@/components/forms/fields";
@@ -49,7 +54,7 @@ export function VivaSetup({
   const setup = useVivaSetup(profile.class_level ?? MIN_CLASS_LEVEL);
   const [allVivasOpen, setAllVivasOpen] = useState(false);
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!setup.resolved || starting) return;
     onStart({ selection: setup.resolved, voiceName: DEFAULT_VOICE });

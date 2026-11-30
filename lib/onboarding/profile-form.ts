@@ -1,4 +1,9 @@
 import {
+  parsePhoneNumberFromString,
+  type CountryCode,
+} from "libphonenumber-js/mobile";
+
+import {
   BOARDS,
   MAX_CLASS_LEVEL,
   MIN_CLASS_LEVEL,
@@ -19,10 +24,30 @@ import {
 export const NAME_MAX_LENGTH = 100;
 export const SCHOOL_NAME_MAX_LENGTH = 150;
 export const SCHOOL_ADDRESS_MAX_LENGTH = 300;
+export const PHONE_MAX_LENGTH = 32;
+
+export const DEFAULT_PHONE_COUNTRY: CountryCode = "IN";
+
+/**
+ * The number typed for the chosen country, in E.164 (+919876543210), or null
+ * if it is not a valid mobile number there. The backend checks it again.
+ */
+export function toE164(number: string, country: CountryCode): string | null {
+  const parsed = parsePhoneNumberFromString(number, country);
+  return parsed?.isValid() ? parsed.number : null;
+}
+
+/** A saved number as people write it: +91 98765 43210. */
+export function formatPhone(e164: string): string {
+  return parsePhoneNumberFromString(e164)?.formatInternational() ?? e164;
+}
 
 export type ProfileDraft = {
   accountType: AccountType;
   name: string;
+  phoneCountry: CountryCode;
+  /** The number without the country code. */
+  phoneNumber: string;
   classLevel: number | null;
   board: Board | null;
   schoolName: string;
@@ -32,17 +57,29 @@ export type ProfileDraft = {
 export const EMPTY_DRAFT: ProfileDraft = {
   accountType: "student",
   name: "",
+  phoneCountry: DEFAULT_PHONE_COUNTRY,
+  phoneNumber: "",
   classLevel: null,
   board: null,
   schoolName: "",
   schoolAddress: "",
 };
 
+/** A saved number split into its country and the rest, for editing. */
+function phoneDraft(e164: string | null) {
+  const parsed = e164 ? parsePhoneNumberFromString(e164) : undefined;
+  return {
+    phoneCountry: parsed?.country ?? DEFAULT_PHONE_COUNTRY,
+    phoneNumber: parsed?.nationalNumber ?? "",
+  };
+}
+
 /** A saved profile, laid out the way the forms hold it while it is edited. */
 export function draftFromProfile(profile: Profile): ProfileDraft {
   return {
     accountType: profile.account_type,
     name: profile.name,
+    ...phoneDraft(profile.phone_number),
     classLevel: profile.class_level,
     board: profile.board,
     schoolName: profile.school_name ?? "",
@@ -51,7 +88,10 @@ export function draftFromProfile(profile: Profile): ProfileDraft {
 }
 
 export type ProfileErrors = Partial<
-  Record<"name" | "classLevel" | "schoolName" | "schoolAddress", string>
+  Record<
+    "name" | "phoneNumber" | "classLevel" | "schoolName" | "schoolAddress",
+    string
+  >
 >;
 
 // Control characters, plus the characters that reorder text on screen. The
@@ -70,6 +110,12 @@ export function validateRequired(draft: ProfileDraft): ProfileErrors {
   } else if (UNSAFE.test(name)) {
     errors.name =
       "Your name has a character we can't use. Try typing it again.";
+  }
+
+  if (!draft.phoneNumber.trim()) {
+    errors.phoneNumber = "Enter your WhatsApp / phone number.";
+  } else if (!toE164(draft.phoneNumber, draft.phoneCountry)) {
+    errors.phoneNumber = "Enter a valid mobile number.";
   }
 
   // A teacher's or parent's classes belong to their groups.
@@ -121,13 +167,22 @@ function blankToNull(value: string): string | null {
 /** The fields every save must carry for this kind of account. */
 function requiredFields(draft: ProfileDraft): ProfileUpdate {
   const name = draft.name.trim();
+  const phone_number = toE164(draft.phoneNumber, draft.phoneCountry);
+  if (phone_number === null) {
+    throw new Error("A valid phone number is required before saving.");
+  }
   if (isEducator(draft.accountType)) {
-    return { name, account_type: draft.accountType };
+    return { name, phone_number, account_type: draft.accountType };
   }
   if (draft.classLevel === null) {
     throw new Error("A class is required before the profile can be saved.");
   }
-  return { name, account_type: "student", class_level: draft.classLevel };
+  return {
+    name,
+    phone_number,
+    account_type: "student",
+    class_level: draft.classLevel,
+  };
 }
 
 /**

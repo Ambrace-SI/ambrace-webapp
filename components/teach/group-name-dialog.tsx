@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { ChoiceChips } from "@/components/forms/choice-chips";
 import {
@@ -84,7 +84,7 @@ function NewGroupForm() {
   const [classError, setClassError] = useState<string>();
   const [formError, setFormError] = useState<string>();
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const problem = nameProblem(name);
     const classProblem =
@@ -196,7 +196,7 @@ function RenameForm({
   const [error, setError] = useState<string>();
   const [formError, setFormError] = useState<string>();
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const problem = nameProblem(name);
     setError(problem);
