@@ -70,15 +70,7 @@ export function trackViva(
       if (sessionState === SessionState.ERROR) {
         end(() => track("viva_stopped", measured()));
       } else if (sessionState === SessionState.COMPLETED && conclusionData) {
-        // The score can arrive a moment after the viva completes. Waiting for
-        // it here means a finish is never recorded without one it had.
-        end(() =>
-          track("viva_finished", {
-            ...measured(),
-            score: conclusionData.score,
-            total: conclusionData.total,
-          }),
-        );
+        end(() => track("viva_finished", measured()));
       }
     },
   );
@@ -97,8 +89,7 @@ export function trackViva(
       const { sessionState } = useVivaStore.getState();
       end(() =>
         sessionState === SessionState.COMPLETED
-          ? // Completed, and the score never came.
-            track("viva_finished", { ...measured(), score: null, total: null })
+          ? track("viva_finished", measured())
           : track("viva_abandoned", { ...measured(), stage: sessionState }),
       );
       withPostHog((client) => client.unregister(VIVA_SESSION_PROPERTY));

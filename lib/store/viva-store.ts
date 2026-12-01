@@ -21,11 +21,10 @@ export interface Transcript {
   completion?: "protocol" | "local" | "open";
 }
 
-// Helper type for the conclusion popup data
+// Set once the viva is concluded and its transcript saved: the session whose
+// report to open. The feedback itself is written afterwards by the server.
 export interface ConclusionData {
-  score: number;
-  total: number;
-  feedback: string;
+  sessionId: string;
 }
 
 interface VivaSessionStore {

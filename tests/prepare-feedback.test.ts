@@ -1,0 +1,112 @@
+import { describe, expect, test, vi } from "vitest";
+
+import { APIError } from "@/lib/api/axios";
+import {
+  MAX_ATTEMPTS,
+  PENDING_WAIT_MS,
+  prepareFeedback,
+} from "@/lib/hooks/use-viva-result";
+import type { FeedbackResponse, VivaFeedback } from "@/types/viva";
+
+const FEEDBACK = {
+  overview: "You explained why leaves need light.",
+  next_goal: "Explain why a plant in the dark turns pale.",
+} as VivaFeedback;
+
+const READY: FeedbackResponse = { status: "ready", feedback: FEEDBACK };
+const PENDING: FeedbackResponse = { status: "pending", feedback: null };
+
+function harness(answers: (FeedbackResponse | Error)[]) {
+  const request = vi.fn(async (sessionId: string) => {
+    expect(sessionId).toBe("session-1");
+    const next = answers.shift();
+    if (!next) throw new Error("no more answers");
+    if (next instanceof Error) throw next;
+    return next;
+  });
+  const waits: number[] = [];
+  const sleep = vi.fn(async (ms: number) => {
+    waits.push(ms);
+  });
+  return { request, sleep, waits };
+}
+
+describe("preparing a viva's feedback", () => {
+  test("written on the first ask", async () => {
+    const { request, sleep, waits } = harness([READY]);
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result).toEqual({
+      outcome: "ready",
+      session: { feedback: FEEDBACK },
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(waits).toEqual([]);
+  });
+
+  test("pending means someone else is writing it: wait, then ask again", async () => {
+    const { request, sleep, waits } = harness([PENDING, PENDING, READY]);
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result.outcome).toBe("ready");
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(waits).toEqual([PENDING_WAIT_MS, PENDING_WAIT_MS]);
+  });
+
+  test("a failed attempt (503) or no answer is retried with a growing wait", async () => {
+    const { request, sleep, waits } = harness([
+      new APIError("Unavailable", 503),
+      new APIError("Network Error"),
+      READY,
+    ]);
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result.outcome).toBe("ready");
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(waits).toEqual([2000, 4000]);
+  });
+
+  test("409 means there is nothing to write from: stop at once", async () => {
+    const { request, sleep } = harness([new APIError("No transcript", 409)]);
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result).toEqual({ outcome: "unavailable", attempts: 1 });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  test("gives up after the last attempt, without waiting after it", async () => {
+    const { request, sleep, waits } = harness(
+      Array.from({ length: MAX_ATTEMPTS }, () => new APIError("Down", 503)),
+    );
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result).toEqual({ outcome: "failed", attempts: MAX_ATTEMPTS });
+    expect(request).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+    expect(waits).toHaveLength(MAX_ATTEMPTS - 1);
+    // The wait grows but is capped.
+    expect(Math.max(...waits)).toBeLessThanOrEqual(8000);
+  });
+
+  test("stops when cancelled, between attempts", async () => {
+    let cancelled = false;
+    const { request, sleep } = harness([PENDING, READY]);
+    sleep.mockImplementation(async () => {
+      cancelled = true;
+    });
+
+    const result = await prepareFeedback("session-1", {
+      request,
+      sleep,
+      isCancelled: () => cancelled,
+    });
+
+    expect(result).toEqual({ outcome: "cancelled", attempts: 1 });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});

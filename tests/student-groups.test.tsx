@@ -91,7 +91,6 @@ const VIVA: StudentAssignment = {
   due_on: null,
   created_at: "2026-11-24T10:00:00Z",
   status: "pending",
-  score: null,
   session_id: null,
 };
 
@@ -246,7 +245,7 @@ describe("one group, as its student sees it", () => {
     expect(address.replace).not.toHaveBeenCalled();
   });
 
-  test("lists the group's vivas: Start for one to do, score and report once done", async () => {
+  test("lists the group's vivas: Start for one to do, the report once done", async () => {
     groupsApi.listJoinedGroups.mockResolvedValue([CLASS_9A]);
     groupsApi.listAssigned.mockResolvedValue([
       { ...VIVA, assignment_id: "a1", title: "Motion", due_on: "2099-01-02" },
@@ -255,7 +254,6 @@ describe("one group, as its student sees it", () => {
         assignment_id: "a2",
         title: "Force",
         status: "done",
-        score: 7,
         session_id: "s1",
       },
       // Another group's viva is not shown here.
@@ -266,8 +264,10 @@ describe("one group, as its student sees it", () => {
     const start = await screen.findByRole("link", { name: "Start Motion" });
     expect(start.getAttribute("href")).toBe("/?assignment=a1");
     expect(screen.getByText(/Science · Due/)).toBeTruthy();
-    const report = screen.getByRole("link", { name: /7\/10 Report/ });
+    const report = screen.getByRole("link", { name: "Report" });
     expect(report.getAttribute("href")).toBe("/v?id=s1");
+    // No score: the report is where feedback is read.
+    expect(screen.queryByText(/\/10/)).toBeNull();
     expect(screen.queryByText("Fractions")).toBeNull();
   });
 

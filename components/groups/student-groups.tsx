@@ -264,8 +264,8 @@ function dueText(dueOn: string | null): string | null {
 }
 
 /**
- * The vivas set in this group: to do first, then done with the score and a
- * way to the report. Starting happens on home, where the live room is.
+ * The vivas set in this group: to do first, then done with a way to the
+ * report. Starting happens on home, where the live room is.
  */
 function GroupVivas({ group }: { group: JoinedGroup }) {
   const { data, error, refetch } = useAssigned();
@@ -320,9 +320,7 @@ function GroupVivaRow({ viva }: { viva: StudentAssignment }) {
       </div>
       {done && viva.session_id ? (
         <Button asChild variant="outline" size="touch" className="shrink-0">
-          <Link href={reportPath(viva.session_id)}>
-            <span className="font-mono">{viva.score}/10</span> Report
-          </Link>
+          <Link href={reportPath(viva.session_id)}>Report</Link>
         </Button>
       ) : (
         <Button asChild size="touch" className="shrink-0">

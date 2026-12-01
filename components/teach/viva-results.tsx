@@ -46,6 +46,7 @@ import {
 import { isOverdue, vivaStage } from "@/lib/groups/viva-stage";
 import { cn } from "@/lib/utils";
 import type { StudentResultRow } from "@/types/assignments";
+import { STAGE_LABELS, STAGES, type StageCounts } from "@/types/viva";
 
 const DAY = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
@@ -57,8 +58,18 @@ const DATE = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
 });
 
-/** Below this, out of 10, a score is marked out: someone to follow up with. */
-const LOW_SCORE = 5;
+/**
+ * How a finished viva reads in the list: where the student's ideas sit, in
+ * words, never a mark. A concept still at "starting" is the one thing marked
+ * out: a gap that stayed is who to follow up with.
+ */
+export function progressSummary(progress: StageCounts | null): string {
+  if (!progress) return "Done";
+  const parts = STAGES.filter((stage) => progress[stage] > 0).map(
+    (stage) => `${progress[stage]} ${STAGE_LABELS[stage].toLowerCase()}`,
+  );
+  return parts.length > 0 ? parts.join(" · ") : "Not enough to assess";
+}
 
 function Outline({ label }: { label: string }) {
   return (
@@ -118,10 +129,10 @@ function LoadFailed({
 }
 
 /**
- * One set viva: how far along it is, who has done it
- * and how they scored, and who has not yet. Each finished row opens that
- * student's report. Low scores are the one thing marked out: they are who
- * to follow up with.
+ * One set viva: how far along it is, who has done it and where their ideas
+ * sit, and who has not yet. Each finished row opens that student's report.
+ * A concept still at "starting" is the one thing marked out: who to follow
+ * up with.
  */
 export function VivaResults() {
   const params = useSearchParams();
@@ -346,7 +357,8 @@ function DoneRow({
   assignmentId: string;
   student: StudentResultRow;
 }) {
-  const score = student.score ?? 0;
+  const summary = progressSummary(student.progress);
+  const gap = (student.progress?.starting ?? 0) > 0;
   const details = [
     student.completed_at
       ? `Done ${DAY.format(new Date(student.completed_at))}`
@@ -360,7 +372,7 @@ function DoneRow({
     <li>
       <Link
         href={teachReportPath(groupId, assignmentId, student.student_id)}
-        aria-label={`${student.name}'s report, ${score} out of 10`}
+        aria-label={`${student.name}'s report: ${summary}`}
         className="flex min-h-14 items-center justify-between gap-4 rounded-lg px-3.5 py-3 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <div className={cn("flex min-w-0 flex-col", PRIVATE_CLASS)}>
@@ -370,12 +382,11 @@ function DoneRow({
         <span className="flex shrink-0 items-center gap-2">
           <span
             className={cn(
-              "font-mono text-base whitespace-nowrap",
-              score < LOW_SCORE && "text-ember-text",
+              "text-right text-sm whitespace-nowrap",
+              gap ? "text-ember-text" : "text-muted-foreground",
             )}
           >
-            {score}
-            <span className="text-muted-foreground">/10</span>
+            {summary}
           </span>
         </span>
       </Link>
@@ -445,7 +456,14 @@ export function StudentResultReport() {
         <h1 className="text-2xl tracking-tight sm:text-3xl">{data.title}</h1>
       </header>
 
-      <ReportBody feedback={data.feedback} />
+      {data.feedback ? (
+        <ReportBody feedback={data.feedback} />
+      ) : (
+        <p className="text-muted-foreground">
+          This viva was done before reports were written from the conversation,
+          so there is no report to show.
+        </p>
+      )}
 
       <p className="border-t border-border pt-6 text-sm text-muted-foreground">
         This is the report {firstName} was given. What they said in the viva

@@ -42,11 +42,11 @@ type Step = FeedbackSubject | "thanks" | "closed";
  */
 export function VivaFeedbackPrompt({
   vivaSessionId,
-  score,
+  evidenceStatus,
 }: {
   vivaSessionId: string;
-  /** Sent with each answer, so a rating can be read beside how the viva went. */
-  score: number;
+  /** Sent with each answer, so a rating can be read beside whether there was enough to assess. */
+  evidenceStatus: "assessed" | "insufficient_evidence";
 }) {
   const [step, setStep] = useState<Step>(() =>
     analyticsOn() ? "session" : "closed",
@@ -84,7 +84,7 @@ export function VivaFeedbackPrompt({
       viva_session_id: vivaSessionId,
       about,
       rating,
-      score,
+      evidence_status: evidenceStatus,
     });
     setStep(about === "session" ? "report" : "thanks");
   }

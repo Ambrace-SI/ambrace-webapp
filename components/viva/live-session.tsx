@@ -3,13 +3,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, Loader2Icon, MicIcon, MicOffIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { LiveCaptions } from "@/components/viva/live-captions";
 import { SessionClock } from "@/components/viva/session-clock";
 import { VoiceOrb } from "@/components/viva/voice-orb";
 import { Button } from "@/components/ui/button";
-import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
 import { reportPath } from "@/lib/auth/routes";
 import { HISTORY_KEY } from "@/lib/hooks/use-history";
 import { useMicrophoneUnheard } from "@/lib/hooks/use-microphone-unheard";
@@ -44,16 +44,20 @@ export function LiveSession({
 }) {
   const queryClient = useQueryClient();
   const moment = liveMoment(session);
-  const { sessionId, conclusionData, requestConclusion } = session;
+  const router = useRouter();
+  const { sessionId, requestConclusion } = session;
   const unheard = useMicrophoneUnheard(moment === "listening");
   // Ending can take a moment to be acknowledged. The press itself never may.
   const [ending, setEnding] = useState(false);
 
-  // A finished viva belongs in the history list straight away.
+  // A finished viva belongs in the history list straight away, and the
+  // student goes straight to its report, where the feedback is prepared.
+  // `replace`: Back from the report should not land on a finished call.
   useEffect(() => {
-    if (moment === "completed")
-      void queryClient.invalidateQueries({ queryKey: HISTORY_KEY });
-  }, [moment, queryClient]);
+    if (moment !== "completed") return;
+    void queryClient.invalidateQueries({ queryKey: HISTORY_KEY });
+    if (sessionId) router.replace(reportPath(sessionId));
+  }, [moment, queryClient, router, sessionId]);
 
   const ended = moment === "completed" || moment === "error";
   const over = ended || moment === "leaving";
@@ -89,13 +93,7 @@ export function LiveSession({
 
       <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-6 sm:px-10">
         {moment === "completed" ? (
-          <Finished
-            score={conclusionData?.score}
-            total={conclusionData?.total ?? 10}
-            summary={conclusionData?.feedback}
-            sessionId={sessionId}
-            onBackHome={onChooseAgain}
-          />
+          <Finished sessionId={sessionId} onBackHome={onChooseAgain} />
         ) : moment === "error" ? (
           <Stopped message={session.error} onChooseAgain={onChooseAgain} />
         ) : (
@@ -192,47 +190,31 @@ export function LiveSession({
 }
 
 /**
- * The ending stays on the same calm screen: the score, then the way on. Home
- * is this same page, so going back is a step rather than a link.
+ * Shown for the moment it takes to open the report page. If the page does not
+ * open (no session id, or navigation is blocked), the link is the way on.
+ * There is no score here: the feedback is written from the conversation and
+ * read in full on the report page.
  */
 function Finished({
-  score,
-  total,
-  summary,
   sessionId,
   onBackHome,
 }: {
-  score: number | undefined;
-  total: number;
-  summary: string | undefined;
   sessionId: string | null;
   onBackHome: () => void;
 }) {
   return (
     <section className="animate-rise flex flex-1 flex-col justify-center gap-8">
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3" role="status" aria-live="polite">
         <p className="label-mono text-muted-foreground">Viva finished</p>
-        {score === undefined ? (
-          <h1 className="text-3xl font-light tracking-tight">
-            Your report is ready.
-          </h1>
-        ) : (
-          <h1 className="font-heading text-7xl font-light tracking-tight">
-            {score}
-            <span className="text-2xl text-muted-foreground"> / {total}</span>
-          </h1>
-        )}
-        {summary ? (
-          <p className={cn("text-lg text-muted-foreground", PRIVATE_CLASS)}>
-            {summary}
-          </p>
-        ) : null}
+        <h1 className="text-3xl font-light tracking-tight">
+          Opening your report…
+        </h1>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
         {sessionId ? (
           <Button asChild variant="ember" size="touch">
-            <Link href={reportPath(sessionId)}>
-              See the full report
+            <Link href={reportPath(sessionId)} replace>
+              Open my report
               <ArrowRightIcon aria-hidden="true" />
             </Link>
           </Button>

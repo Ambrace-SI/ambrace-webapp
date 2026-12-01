@@ -2,6 +2,7 @@
 
 import { useVivaStore } from "@/lib/store/viva-store";
 import { concludeViva } from "@/lib/api/axios";
+import { buildTranscript } from "@/lib/viva/transcript-payload";
 
 // Debug utility - disabled in production
 const debug =
@@ -25,58 +26,10 @@ export interface ToolHandlerDependencies {
   onConclusionFailure?: () => void;
 }
 
-function conclusionValidationIssue(
-  args: Record<string, unknown>,
-  id?: string,
-): string | null {
-  if (!id) return "call_id";
-  if (
-    typeof args.score !== "number" ||
-    !Number.isInteger(args.score) ||
-    args.score < 0 ||
-    args.score > 10
-  )
-    return "score";
-  if (
-    typeof args.summary !== "string" ||
-    !args.summary.trim() ||
-    args.summary.length > 2000
-  )
-    return "summary";
-  for (const field of ["strong_points", "areas_of_improvement"]) {
-    const values = args[field];
-    if (
-      !Array.isArray(values) ||
-      values.length > 5 ||
-      !values.every(
-        (value) =>
-          typeof value === "string" &&
-          value.trim().length > 0 &&
-          value.trim().length <= 600,
-      )
-    )
-      return field;
-  }
-  if (
-    args.next_steps !== undefined &&
-    (!Array.isArray(args.next_steps) ||
-      args.next_steps.length > 3 ||
-      !args.next_steps.every(
-        (value) =>
-          typeof value === "string" &&
-          value.trim().length > 0 &&
-          value.trim().length <= 600,
-      ))
-  )
-    return "next_steps";
-  if (
-    args.coverage_note != null &&
-    (typeof args.coverage_note !== "string" ||
-      !args.coverage_note.trim() ||
-      args.coverage_note.trim().length > 600)
-  )
-    return "coverage_note";
-  return null;
+// conclude_viva carries no arguments: it only marks the end. The feedback is
+// written afterwards by the server, from the transcript sent here.
+function conclusionValidationIssue(id?: string): string | null {
+  return id ? null : "call_id";
 }
 
 /**
@@ -129,7 +82,7 @@ export function createToolHandler(deps: ToolHandlerDependencies) {
       // Gemini may emit the tool again after an interruption. Only one
       // backend write should decide the feedback for a given session.
       if (conclusionStatus !== "idle") return;
-      const issue = conclusionValidationIssue(args, id);
+      const issue = conclusionValidationIssue(id);
       if (issue || !id) {
         const field = issue ?? "call_id";
         // Only fixed field names are logged, never report contents.
@@ -167,19 +120,10 @@ export function createToolHandler(deps: ToolHandlerDependencies) {
         // function response is sent and no later turnComplete is needed.
         deps.onTerminalCallAccepted?.();
 
-        // 1. Save data to backend
+        // 1. Save the conversation; the server writes the feedback from it.
         await saveConclusion({
           viva_session_id: currentSessionId,
-          score: args.score as number,
-          summary: args.summary as string,
-          strong_points: args.strong_points as string[],
-          areas_of_improvement: args.areas_of_improvement as string[],
-          ...(args.next_steps !== undefined
-            ? { next_steps: args.next_steps as string[] }
-            : {}),
-          ...(args.coverage_note != null
-            ? { coverage_note: args.coverage_note as string }
-            : {}),
+          transcript: buildTranscript(useVivaStore.getState().transcripts),
         });
         if (deps.isConclusionSavingRef)
           deps.isConclusionSavingRef.current = false;
@@ -187,11 +131,9 @@ export function createToolHandler(deps: ToolHandlerDependencies) {
           conclusionStatus = "saved";
         if (useVivaStore.getState().sessionId !== currentSessionId) return;
 
-        // 2. Update Local Store for the Popup UI
+        // 2. Mark this viva concluded; the page then opens its report.
         useVivaStore.getState().setConclusionData({
-          score: args.score as number,
-          total: 10,
-          feedback: args.summary as string,
+          sessionId: currentSessionId,
         });
 
         // The tool call is a turn boundary. Playback owns the authoritative
