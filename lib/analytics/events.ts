@@ -47,13 +47,8 @@ export type ProductEvents = {
   viva_start_failed: VivaChoiceProperties & { status: number | null };
   /** The room opened: the viva exists and the microphone is being asked for. */
   viva_started: VivaChoiceProperties & VivaSessionProperties;
-  /**
-   * The examiner concluded. `score` and `total` are missing only when the viva
-   * completed and no score ever arrived.
-   */
+  /** The examiner concluded and the conversation was saved. There is no score. */
   viva_finished: VivaSessionProperties & {
-    score: number | null;
-    total: number | null;
     duration_seconds: number;
     turns: number;
   };
@@ -74,25 +69,35 @@ export type ProductEvents = {
    */
   microphone_unheard: VivaSessionProperties;
 
-  /** A report was opened and had something to show. */
+  /**
+   * A report was opened and its feedback was ready. Counts only: how many
+   * concepts sat at each stage, never what was said.
+   */
   report_viewed: VivaSessionProperties & {
-    score: number;
     class_level: string;
-    strong_points: number;
-    areas_to_improve: number;
+    evidence_status: "assessed" | "insufficient_evidence";
+    starting: number;
+    building: number;
+    secure: number;
+    extending: number;
+    strengths: number;
+    areas_to_work_on: number;
   };
-  /** A report was opened for a viva that ended before one was written. */
+  /** A report was opened for a viva that ended before it was concluded. */
   report_empty: VivaSessionProperties;
+  /** The feedback could not be written after every retry; `attempts` made. */
+  feedback_failed: VivaSessionProperties & { attempts: number };
 
   /**
    * The student answered one of the two questions at the end of a report.
    * `about` says which: the viva itself, or what the examiner wrote about it.
-   * `score` is the viva's, so a rating can be read beside how it went.
+   * `evidence_status` lets a rating be read beside whether there was enough
+   * to assess.
    */
   viva_feedback_given: VivaSessionProperties & {
     about: FeedbackSubject;
     rating: FeedbackRating;
-    score: number;
+    evidence_status: "assessed" | "insufficient_evidence";
   };
   /** The student closed the questions; `at` is the one they were on. */
   viva_feedback_dismissed: VivaSessionProperties & { at: FeedbackSubject };

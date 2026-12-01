@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -13,17 +13,14 @@ import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
 import { httpStatus } from "@/lib/api/errors";
 import { HOME_PATH, REPORT_ID_PARAM } from "@/lib/auth/routes";
-import { useVivaResult } from "@/lib/hooks/use-viva-result";
-
-/** The fields a report shows; a student's session and a set viva's result share them. */
-type ReportFeedback = {
-  score: number;
-  summary: string;
-  strong_points: string[];
-  areas_of_improvement: string[];
-  next_steps?: string[] | null;
-  coverage_note?: string | null;
-};
+import { useVivaFeedback } from "@/lib/hooks/use-viva-result";
+import {
+  STAGE_LABELS,
+  STAGES,
+  type ConceptFinding,
+  type Stage,
+  type VivaFeedback,
+} from "@/types/viva";
 
 const DATE = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
@@ -34,29 +31,42 @@ const DATE = new Intl.DateTimeFormat("en-IN", {
 /**
  * The report: where a student reads how it went.
  *
- * It is Paper, the reading surface. The order follows what a student wants to
- * know: how did I do, what was good, what do I fix, what do I do next. The
- * score is a large quiet numeral, not a badge or a ring. Strengths get a tick
- * and things to work on get an arrow pointing up, so the two lists differ by
- * shape as well as by colour, and neither reads as a punishment.
+ * It is Paper, the reading surface, and there is no score anywhere: research
+ * on feedback is clear that a mark next to comments makes students read the
+ * mark and skip the comments. The order answers what a student wants to know:
+ * how did it go, what do I do next, what was good, what is not secure yet,
+ * and how do I practise; then, as a recap, where each idea stands.
  */
 export function VivaReport() {
   const id = useSearchParams().get(REPORT_ID_PARAM) ?? "";
-  const { data: session, error, isPending, refetch } = useVivaResult(id);
+  const {
+    data: session,
+    error,
+    isPending,
+    refetch,
+    preparation,
+    retry,
+  } = useVivaFeedback(id, (attempts) =>
+    track("feedback_failed", { viva_session_id: id, attempts }),
+  );
 
   // Once per report opened, when there is something to count.
+  const feedback = session?.feedback ?? null;
   useEffect(() => {
     if (!session) return;
     const viva_session_id = session.viva_session_id;
-    if (!session.feedback) return track("report_empty", { viva_session_id });
+    if (session.status !== "completed")
+      return track("report_empty", { viva_session_id });
+    if (!feedback) return;
     track("report_viewed", {
       viva_session_id,
-      score: session.feedback.score,
       class_level: session.class_level,
-      strong_points: session.feedback.strong_points.length,
-      areas_to_improve: session.feedback.areas_of_improvement.length,
+      evidence_status: feedback.evidence_status,
+      ...feedback.progress,
+      strengths: feedback.strengths.length,
+      areas_to_work_on: feedback.areas_to_work_on.length,
     });
-  }, [session]);
+  }, [session, feedback]);
 
   if (isPending) return <ReportOutline />;
 
@@ -84,12 +94,27 @@ export function VivaReport() {
     );
   }
 
-  const feedback = session.feedback;
+  if (preparation === "preparing") return <Preparing />;
+
+  if (preparation === "failed") {
+    return (
+      <Notice
+        title="We couldn't prepare your feedback yet"
+        body="Your viva is saved, so nothing is lost. Try again in a moment."
+        action={
+          <Button size="touch" onClick={retry}>
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+
   if (!feedback) {
     return (
       <Notice
         title="There's no report for this viva"
-        body="It ended before your examiner could write one. Start another whenever you're ready."
+        body="It ended before the conversation could be saved. Start another whenever you're ready."
         action={<StartAnother />}
       />
     );
@@ -112,7 +137,7 @@ export function VivaReport() {
       <VivaFeedbackPrompt
         key={session.viva_session_id}
         vivaSessionId={session.viva_session_id}
-        score={feedback.score}
+        evidenceStatus={feedback.evidence_status}
       />
 
       <div className="flex flex-col gap-3 border-t border-border pt-8 sm:flex-row">
@@ -123,57 +148,173 @@ export function VivaReport() {
 }
 
 /**
- * What there is to read in a report: the score, the summary, and the three
- * lists. Shared by the student's own report and the copy their teacher or
- * parent reads, so both always say the same thing.
+ * What there is to read in a report. Shared by the student's own report and
+ * the copy their teacher reads, so both always say the same thing.
  */
-export function ReportBody({ feedback }: { feedback: ReportFeedback }) {
+export function ReportBody({ feedback }: { feedback: VivaFeedback }) {
+  const assessed = feedback.evidence_status === "assessed";
   return (
     <>
-      <section aria-label="Score" className="flex flex-col gap-4">
-        <p className="font-heading text-7xl leading-none font-light tracking-tight sm:text-8xl">
-          {feedback.score}
-          <span className="text-2xl text-muted-foreground sm:text-3xl">
-            {" "}
-            / 10
-          </span>
+      <section aria-label="Overview" className="flex flex-col gap-6">
+        <p className={cn("text-lg text-pretty", PRIVATE_CLASS)}>
+          {feedback.overview}
         </p>
-        <p className={cn("text-lg", PRIVATE_CLASS)}>{feedback.summary}</p>
-        {feedback.coverage_note ? (
-          <p className="text-sm text-muted-foreground">
-            {feedback.coverage_note}
-          </p>
-        ) : null}
+        <NextGoal goal={feedback.next_goal} />
       </section>
 
-      <Points
-        title="What went well"
-        points={feedback.strong_points}
-        empty="Nothing was singled out this time."
-        marker={<CheckIcon className="text-success" aria-hidden="true" />}
-      />
-      <Points
-        title="What to work on"
-        points={feedback.areas_of_improvement}
-        empty="Nothing was singled out this time."
-        marker={
-          <ArrowUpRightIcon className="text-ember-text" aria-hidden="true" />
-        }
-      />
-      {feedback.next_steps?.length ? (
-        <Points
-          title="Practise next"
-          points={feedback.next_steps}
-          empty=""
-          marker={
-            <span
-              className="mt-2.5 size-1.5 rounded-full bg-foreground"
-              aria-hidden="true"
-            />
-          }
-        />
+      {assessed ? (
+        <>
+          <Points
+            title="What went well"
+            points={feedback.strengths.map((s) => ({ text: s.point }))}
+            empty="Nothing was singled out this time."
+            marker={<CheckIcon className="text-success" aria-hidden="true" />}
+          />
+          <Points
+            title="Not secure yet"
+            points={feedback.areas_to_work_on.map((a) => ({
+              text: a.point,
+              detail: a.misconception
+                ? `The idea to rethink: ${a.misconception}`
+                : undefined,
+            }))}
+            empty="Nothing stood out as a gap this time."
+            marker={
+              <ArrowUpRightIcon
+                className="text-ember-text"
+                aria-hidden="true"
+              />
+            }
+          />
+        </>
       ) : null}
+
+      {feedback.next_steps.length > 0 ? (
+        <section className="flex flex-col gap-4">
+          <h2 className="label-mono text-muted-foreground">Practise next</h2>
+          <ol className={cn("flex flex-col gap-5", PRIVATE_CLASS)}>
+            {feedback.next_steps.map((step, index) => (
+              <li key={index} className="flex gap-3">
+                <span
+                  className="label-mono mt-0.5 w-5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                >
+                  {index + 1}
+                </span>
+                <div className="flex flex-col gap-1">
+                  <p>{step.action}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Check yourself: {step.how_to_check}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {/* A recap of the findings above, idea by idea: after the actions, so it
+          never stands between the student and what to do next. */}
+      {assessed && feedback.concepts.some((c) => c.stage !== null) ? (
+        <ProgressMap concepts={feedback.concepts} />
+      ) : null}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="label-mono text-muted-foreground">
+          What this viva could not show
+        </h2>
+        <p className={cn("text-sm text-muted-foreground", PRIVATE_CLASS)}>
+          {feedback.coverage_note}
+        </p>
+      </section>
     </>
+  );
+}
+
+/**
+ * The one thing to do next, set apart. It carries the report's only Ember:
+ * Ember stands for the student, and this goal is theirs to take on.
+ */
+function NextGoal({ goal }: { goal: string }) {
+  return (
+    <div className="glass-card relative flex flex-col gap-2 rounded-2xl p-5 pl-6">
+      {/* A drawn edge: the card's own border style would override a border colour. */}
+      <span
+        className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-ember"
+        aria-hidden="true"
+      />
+      <p className="label-mono text-muted-foreground">Your next goal</p>
+      <p className={cn("text-lg font-medium text-pretty", PRIVATE_CLASS)}>
+        {goal}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Where the student is on each idea: one row per idea, in the order the
+ * conversation took, each placed on the same four-step path so the next step
+ * is in view. The stage is said in words; the dots only echo it. Ideas not
+ * really tested are named, not judged.
+ */
+function ProgressMap({ concepts }: { concepts: ConceptFinding[] }) {
+  const untested = concepts.filter((c) => c.stage === null);
+  const placed = concepts.filter(
+    (c): c is ConceptFinding & { stage: Stage } => c.stage !== null,
+  );
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="progress-map">
+      <div className="flex flex-col gap-1">
+        <h2 id="progress-map" className="label-mono text-muted-foreground">
+          Where you are on each idea
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          From this one conversation:{" "}
+          {STAGES.map((stage) => STAGE_LABELS[stage]).join(" → ")}. Every idea
+          can move along.
+        </p>
+      </div>
+      <ul className="glass-card flex flex-col divide-y divide-border rounded-2xl">
+        {placed.map((idea) => (
+          <li
+            key={idea.concept}
+            // Stacked on a phone so the idea gets the full width; side by
+            // side once there is room.
+            className="flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          >
+            <span className={cn("min-w-0", PRIVATE_CLASS)}>{idea.concept}</span>
+            <span className="flex shrink-0 items-center gap-2.5">
+              <StageDots step={STAGES.indexOf(idea.stage)} />
+              <span className="text-sm text-muted-foreground sm:w-24 sm:text-right">
+                {STAGE_LABELS[idea.stage]}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {untested.length > 0 ? (
+        <p className={cn("text-sm text-muted-foreground", PRIVATE_CLASS)}>
+          Not really tested this time:{" "}
+          {untested.map((c) => c.concept).join(", ")}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function StageDots({ step }: { step: number }) {
+  return (
+    <span className="flex gap-1" aria-hidden="true">
+      {STAGES.map((stage, index) => (
+        <span
+          key={stage}
+          className={cn(
+            "size-1.5 rounded-full",
+            index <= step ? "bg-foreground" : "bg-muted-foreground/30",
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -184,7 +325,7 @@ function Points({
   marker,
 }: {
   title: string;
-  points: string[];
+  points: { text: string; detail?: string }[];
   empty: string;
   marker: ReactNode;
 }) {
@@ -200,12 +341,48 @@ function Points({
               <span className="flex h-[1.6em] w-5 shrink-0 items-start justify-center pt-1 [&_svg]:size-4">
                 {marker}
               </span>
-              <span>{point}</span>
+              <span className="flex flex-col gap-1">
+                <span>{point.text}</span>
+                {point.detail ? (
+                  <span className="text-sm text-muted-foreground">
+                    {point.detail}
+                  </span>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * The feedback is being written from the conversation. Say what is happening
+ * and roughly how long, so the wait reads as work, not as a stall.
+ */
+function Preparing() {
+  return (
+    <main
+      className="animate-rise mx-auto flex w-full max-w-2xl flex-1 flex-col gap-10 px-6 py-10 sm:px-10 sm:py-14"
+      aria-busy="true"
+    >
+      <HomeLink />
+      <div className="flex flex-col gap-3" role="status" aria-live="polite">
+        <p className="label-mono flex items-center gap-2 text-muted-foreground">
+          <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+          Preparing your feedback
+        </p>
+        <h1 className="text-2xl tracking-tight sm:text-3xl">
+          Reading back through your viva
+        </h1>
+        <p className="text-muted-foreground">
+          This usually takes 10 to 20 seconds. You can stay on this page.
+        </p>
+      </div>
+      <div className="glass-card h-24 animate-pulse rounded-2xl" />
+      <div className="glass-card h-40 animate-pulse rounded-2xl" />
+    </main>
   );
 }
 
@@ -256,7 +433,7 @@ export function ReportOutline() {
         <div className="h-4 w-36 animate-pulse rounded bg-muted" />
         <div className="h-8 w-80 max-w-full animate-pulse rounded bg-muted" />
       </div>
-      <div className="h-20 w-40 animate-pulse rounded bg-muted" />
+      <div className="glass-card h-24 animate-pulse rounded-2xl" />
       <div className="glass-card h-40 animate-pulse rounded-2xl" />
     </main>
   );

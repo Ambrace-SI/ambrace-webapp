@@ -31,43 +31,116 @@ export interface VivaStartResponse {
   session_resumption_enabled?: boolean;
 }
 
-// Structured Feedback
+// --- Feedback: written from the transcript after the viva ends. No score. ---
+
+/**
+ * Where the student is on one concept, judged only from what they said:
+ * a growth stage, never a mark. `null` means in scope but not really tested.
+ */
+export type Stage = "starting" | "building" | "secure" | "extending";
+export const STAGES: readonly Stage[] = [
+  "starting",
+  "building",
+  "secure",
+  "extending",
+];
+
+/**
+ * The stages read as a path a student walks, in their words rather than
+ * ours. They describe one idea in one conversation, never the student.
+ */
+export const STAGE_LABELS: Record<Stage, string> = {
+  starting: "Starting out",
+  building: "Building",
+  secure: "Got it",
+  extending: "Going further",
+};
+
+export type Support = "independent" | "after_hint" | "explained_to_them";
+
+export interface ConceptFinding {
+  concept: string;
+  stage: Stage | null;
+  support: Support;
+  evidence: string;
+  turn_refs: string[];
+}
+
+export interface EvidencedPoint {
+  point: string;
+  turn_refs: string[];
+}
+
+export interface GapPoint extends EvidencedPoint {
+  misconception: string | null;
+}
+
+export interface NextStep {
+  action: string;
+  /** How the student can tell, on their own, that they have got it. */
+  how_to_check: string;
+}
+
+/** Concepts at each stage, counted by the server from `concepts`. */
+export type StageCounts = Record<Stage, number>;
+
+/** The student's feedback on one viva, as the server stores and returns it. */
 export interface VivaFeedback {
-  score: number;
-  summary: string;
-  strong_points: string[];
-  areas_of_improvement: string[];
-  next_steps?: string[];
-  coverage_note?: string | null;
+  overview: string;
+  next_goal: string;
+  concepts: ConceptFinding[];
+  strengths: EvidencedPoint[];
+  areas_to_work_on: GapPoint[];
+  next_steps: NextStep[];
+  coverage_note: string;
+  /** `insufficient_evidence`: the student said too little to assess. */
+  evidence_status: "assessed" | "insufficient_evidence";
+  progress: StageCounts;
+  generator_id: string;
+}
+
+// --- Transcript: what the browser sends when the viva ends ---
+
+export interface TranscriptTurn {
+  speaker: "examiner" | "student";
+  text: string;
+  at_ms?: number | null;
+}
+
+export interface Transcript {
+  /** Which pipeline produced the turns, so reports can be compared across providers. */
+  source: string;
+  turns: TranscriptTurn[];
 }
 
 // Session Object
 export interface VivaSession {
   viva_session_id: string;
   student_name: string;
+  title: string;
   topic: string;
   class_level: string;
   status: string;
   started_at: string;
-  ended_at?: string;
+  ended_at?: string | null;
+  /** Null until written; ask `requestFeedback` for it. */
   feedback?: VivaFeedback | null;
+  transcript?: Transcript | null;
 }
 
-// Conclude Request
 export interface ConcludeVivaRequest {
   viva_session_id: string;
-  score: number;
-  summary: string;
-  strong_points: string[];
-  areas_of_improvement: string[];
-  next_steps?: string[];
-  coverage_note?: string | null;
+  transcript: Transcript;
 }
 
 export interface ConcludeVivaResponse {
-  status: string;
-  score: number;
-  final_feedback: string;
+  status: "completed";
+}
+
+/** `pending`: another request is writing it; ask again shortly. */
+export interface FeedbackResponse {
+  status: "ready" | "pending";
+  feedback: VivaFeedback | null;
 }
 
 export enum SessionState {

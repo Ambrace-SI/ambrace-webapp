@@ -135,7 +135,6 @@ const WAITING: StudentAssignment = {
   due_on: null,
   created_at: "2026-11-24T10:00:00Z",
   status: "pending",
-  score: null,
   session_id: null,
 };
 

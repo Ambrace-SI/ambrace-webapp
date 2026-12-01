@@ -2,6 +2,7 @@
 
 import type { CurriculumSelection } from "@/lib/curriculum/types";
 import type { EducatorType } from "@/types/profile";
+import type { StageCounts, VivaFeedback } from "@/types/viva";
 
 /** A viva set for a group, as its owner sees it. */
 export type Assignment = {
@@ -33,22 +34,14 @@ export type StudentAssignment = {
   due_on: string | null;
   created_at: string;
   status: "pending" | "done";
-  /** Once done: their score, and the session whose report they can open. */
-  score: number | null;
+  /** Once done: the session whose report they can open. */
   session_id: string | null;
 };
 
 // ------------------------------------------------------ what the owner reads
 
-/** The report a student's viva produced. Never the transcript. */
-export type ResultFeedback = {
-  score: number;
-  summary: string;
-  strong_points: string[];
-  areas_of_improvement: string[];
-  next_steps: string[];
-  coverage_note: string | null;
-};
+/** The feedback a student's viva produced. Never the transcript. */
+export type ResultFeedback = VivaFeedback;
 
 /** One student against one set viva. Someone who left after finishing stays. */
 export type StudentResultRow = {
@@ -56,7 +49,8 @@ export type StudentResultRow = {
   name: string;
   status: "done" | "not_started";
   in_group: boolean;
-  score: number | null;
+  /** Concepts at each stage in their feedback, once they have done it. */
+  progress: StageCounts | null;
   completed_at: string | null;
 };
 

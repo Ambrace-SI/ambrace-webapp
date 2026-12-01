@@ -4,6 +4,7 @@ import type {
   VivaStartResponse,
   ConcludeVivaRequest,
   ConcludeVivaResponse,
+  FeedbackResponse,
   VivaSession,
 } from "@/types/viva";
 
@@ -129,6 +130,24 @@ export async function abandonViva(
   try {
     const response = await api.post<AbandonVivaResponse>(
       `/api/v1/viva/${sessionId}/abandon`,
+    );
+    return response.data;
+  } catch (error) {
+    handleAxiosError(error);
+  }
+}
+
+/**
+ * Ask the server to write this viva's feedback from its transcript, or return
+ * it if already written. Safe to repeat. A 503 means this attempt failed and
+ * asking again retries; "pending" means another request is writing it.
+ */
+export async function requestFeedback(
+  sessionId: string,
+): Promise<FeedbackResponse> {
+  try {
+    const response = await api.post<FeedbackResponse>(
+      `/api/v1/viva/${sessionId}/feedback`,
     );
     return response.data;
   } catch (error) {

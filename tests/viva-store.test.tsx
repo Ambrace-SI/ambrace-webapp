@@ -88,7 +88,7 @@ describe("ending a session", () => {
     store().setSessionData(STARTED);
     store().addTranscript({ role: "user", text: "Hello", isFinal: true });
     store().setError("Microphone blocked");
-    store().setConclusionData({ score: 7, total: 10, feedback: "Good" });
+    store().setConclusionData({ sessionId: "session-1" });
     store().toggleMute();
 
     store().resetSession();
@@ -130,9 +130,9 @@ describe("live state", () => {
 
   test("an error and a conclusion can be set and cleared", () => {
     store().setError("Connection lost");
-    store().setConclusionData({ score: 8, total: 10, feedback: "Clear" });
+    store().setConclusionData({ sessionId: "session-1" });
     expect(store().error).toBe("Connection lost");
-    expect(store().conclusionData?.score).toBe(8);
+    expect(store().conclusionData?.sessionId).toBe("session-1");
 
     store().setError(null);
     store().setConclusionData(null);

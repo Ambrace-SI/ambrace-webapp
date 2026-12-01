@@ -13,7 +13,12 @@ vi.mock("@/lib/analytics/events", () => ({
 }));
 
 function renderPrompt(vivaSessionId = "session-1") {
-  render(<VivaFeedbackPrompt vivaSessionId={vivaSessionId} score={7} />);
+  render(
+    <VivaFeedbackPrompt
+      vivaSessionId={vivaSessionId}
+      evidenceStatus="assessed"
+    />,
+  );
   return userEvent.setup();
 }
 
@@ -66,7 +71,12 @@ describe("answering", () => {
     expect(analytics.track.mock.calls).toEqual([
       [
         "viva_feedback_given",
-        { viva_session_id: "session-1", about: "session", rating, score: 7 },
+        {
+          viva_session_id: "session-1",
+          about: "session",
+          rating,
+          evidence_status: "assessed",
+        },
       ],
     ]);
   });
@@ -95,7 +105,7 @@ describe("answering", () => {
           viva_session_id: "session-1",
           about: "report",
           rating: "bad",
-          score: 7,
+          evidence_status: "assessed",
         },
       ],
     ]);
