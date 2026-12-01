@@ -128,14 +128,12 @@ const WAITING: StudentAssignment = {
   group_id: "g1",
   group_name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   title: "Motion",
   subject_name: "Science",
   curriculum_selection: MOTION,
   due_on: null,
   created_at: "2026-11-24T10:00:00Z",
   status: "pending",
-  score: null,
   session_id: null,
 };
 

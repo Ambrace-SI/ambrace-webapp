@@ -29,6 +29,10 @@ vi.mock("next/link", () => ({
   }) => <a href={href}>{children}</a>,
 }));
 
+// Where the page sends the student once the viva is over.
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 // The microphone's measurements, as the voice engine would report them.
 const microphone = vi.hoisted(() => ({ rmsDbfs: -30 }));
 vi.mock("@/lib/telemetry/voice-telemetry", () => ({
@@ -272,20 +276,22 @@ describe("before and after the conversation", () => {
     ).toBe(true);
   });
 
-  test("a finished viva shows the score and leads to the report", () => {
+  test("a finished viva goes straight to its report, with no score on the way", () => {
+    router.replace.mockClear();
     const { invalidate } = renderLive({
       sessionState: SessionState.COMPLETED,
-      conclusionData: { score: 7, total: 10, feedback: "Clear on cells." },
+      conclusionData: { sessionId: "session-1" },
     });
 
+    // `replace`: Back from the report should not land on a finished call.
+    expect(router.replace).toHaveBeenCalledWith("/v?id=session-1");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "7 / 10",
+      "Opening your report…",
     );
-    expect(screen.getByText("Clear on cells.")).toBeTruthy();
+    expect(screen.queryByText(/\/ ?10/)).toBeNull();
+    // If the page does not open, the link is the way on.
     expect(
-      screen
-        .getByRole("link", { name: "See the full report" })
-        .getAttribute("href"),
+      screen.getByRole("link", { name: "Open my report" }).getAttribute("href"),
     ).toBe("/v?id=session-1");
     // Home is this same page, so going back is a step, not a link.
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
@@ -322,12 +328,21 @@ describe("before and after the conversation", () => {
     ]);
   });
 
-  test("a viva completed elsewhere, with no score to hand, still leads to the report", () => {
+  test("a viva completed elsewhere still goes to its report", () => {
+    router.replace.mockClear();
     renderLive({ sessionState: SessionState.COMPLETED, conclusionData: null });
 
+    expect(router.replace).toHaveBeenCalledWith("/v?id=session-1");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Your report is ready.",
+      "Opening your report…",
     );
+  });
+
+  test("a viva still under way does not leave the room", () => {
+    router.replace.mockClear();
+    renderLive({ sessionState: SessionState.ACTIVE });
+
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   test("a viva that broke says why and offers a fresh start", async () => {
@@ -583,14 +598,13 @@ describe("what a recording of the viva must not show", () => {
     ).toEqual([]);
   });
 
-  test("the examiner's closing words about the student, while the score stays visible", () => {
+  test("the finished screen shows nothing about how the student did", () => {
     renderLive({
       sessionState: SessionState.COMPLETED,
-      conclusionData: { score: 7, total: 10, feedback: "Clear on cells." },
+      conclusionData: { sessionId: "session-1" },
     });
 
-    expect(privateContentLeaks(document.body, ["Clear on cells."])).toEqual([]);
-    // The score is what the recording is for.
-    expect(privateContentLeaks(document.body, ["7"])).not.toEqual([]);
+    // Feedback is read on the report page; nothing here could leak it.
+    expect(document.body.textContent).not.toMatch(/score|\/ ?10/i);
   });
 });

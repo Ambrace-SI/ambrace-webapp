@@ -982,24 +982,14 @@ describe("the account type", () => {
     expect(screen.queryByText("Class", { selector: "p" })).toBeNull();
   });
 
-  test("a teacher can become a parent in one step, with no class asked", async () => {
+  test("offers only student and teacher, with no class asked of a teacher", async () => {
     renderSettings("profile", TEACHER);
     await press("Edit account type");
 
     expect(screen.queryByRole("radiogroup", { name: "Your class" })).toBeNull();
-    await user().click(screen.getByRole("radio", { name: "Parent" }));
-    await press("Save");
-
-    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-    expect(saveProfile.mock.calls[0][0]).toEqual({
-      name: "Asha Rao",
-      phone_number: "+919876543210",
-      account_type: "parent",
-      board: "CBSE",
-      school_name: null,
-      school_address: null,
-    });
-    expect(toast).toHaveBeenCalledWith("Account type updated.");
+    expect(screen.getByRole("radio", { name: "Student" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Teacher" })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "Parent" })).toBeNull();
   });
 
   test("becoming a student asks for the class, and it is required", async () => {
@@ -1028,8 +1018,7 @@ describe("the account type", () => {
         status: 409,
         statusText: "",
         data: {
-          detail:
-            "Leave your groups before switching to a teacher or parent account.",
+          detail: "Leave your groups before switching to a teacher account.",
         },
         headers: {},
         config: { headers: new AxiosHeaders() },
@@ -1042,7 +1031,7 @@ describe("the account type", () => {
     await press("Save");
 
     await screen.findByText(
-      "Leave your groups before switching to a teacher or parent account.",
+      "Leave your groups before switching to a teacher account.",
     );
     expect(within(row("Account type")).getByText("Student")).toBeTruthy();
   });

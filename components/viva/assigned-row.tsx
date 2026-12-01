@@ -18,7 +18,7 @@ function dueText(dueOn: string | null): string | null {
 }
 
 /**
- * One viva a teacher or parent set: what it is, who set it, when it is due,
+ * One viva a teacher set: what it is, who set it, when it is due,
  * and a Start button. Shared by home's list and the corner window.
  */
 export function AssignedRow({

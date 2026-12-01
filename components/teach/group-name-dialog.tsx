@@ -16,12 +16,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { track } from "@/lib/analytics/events";
-import { httpStatus } from "@/lib/api/errors";
 import { teachGroupPath } from "@/lib/auth/routes";
 import { newGroupDialog } from "@/lib/groups/new-group-dialog";
 import { useCreateGroup, useRenameGroup } from "@/lib/groups/use-groups";
-import { educatorTypeOf } from "@/lib/groups/wording";
-import { useMe } from "@/lib/hooks/use-me";
 import { GROUP_NAME_MAX_LENGTH } from "@/types/groups";
 import { CLASS_LEVELS } from "@/types/profile";
 
@@ -50,9 +47,8 @@ const SAVE_FAILED =
 /**
  * Creating a group asks for as little as possible: a name and the class.
  * A teacher's group is one class, so the class is required and every viva
- * set there takes it from the group. A parent's group often spans classes,
- * so for a parent it can be left out. Once created, the educator lands on
- * the group, where the invite link is waiting.
+ * set there takes it from the group. Once created, the teacher lands on the
+ * group, where the invite link is waiting.
  */
 export function NewGroupDialog() {
   const open = useSyncExternalStore(
@@ -76,8 +72,6 @@ export function NewGroupDialog() {
 function NewGroupForm() {
   const router = useRouter();
   const create = useCreateGroup();
-  const { data: me } = useMe();
-  const classRequired = educatorTypeOf(me?.profile) === "teacher";
   const [name, setName] = useState("");
   const [classLevel, setClassLevel] = useState<number | null>(null);
   const [error, setError] = useState<string>();
@@ -87,8 +81,7 @@ function NewGroupForm() {
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const problem = nameProblem(name);
-    const classProblem =
-      classRequired && classLevel === null ? CLASS_MISSING : undefined;
+    const classProblem = classLevel === null ? CLASS_MISSING : undefined;
     setError(problem);
     setClassError(classProblem);
     if (problem || classProblem) return;
@@ -101,14 +94,8 @@ function NewGroupForm() {
       track("group_created", { class_level: classLevel });
       newGroupDialog.close();
       router.push(teachGroupPath(group.group_id));
-    } catch (failure) {
-      // The server's 422 means it wants a class this form thought optional,
-      // e.g. the account was switched to teacher in another tab.
-      if (httpStatus(failure) === 422 && classLevel === null) {
-        setClassError(CLASS_MISSING);
-      } else {
-        setFormError(SAVE_FAILED);
-      }
+    } catch {
+      setFormError(SAVE_FAILED);
     }
   }
 
@@ -117,8 +104,8 @@ function NewGroupForm() {
       <div className="flex flex-col gap-1.5 pr-12">
         <DialogTitle>New group</DialogTitle>
         <DialogDescription>
-          A class, a tuition batch or your own children. You&apos;ll get a link
-          to share with them next.
+          A class or a tuition batch. You&apos;ll get a link to share with them
+          next.
         </DialogDescription>
       </div>
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
@@ -141,7 +128,6 @@ function NewGroupForm() {
           setClassError(undefined);
         }}
         columns="grid-cols-4"
-        optional={!classRequired}
         error={classError}
       />
       <SubmitButton

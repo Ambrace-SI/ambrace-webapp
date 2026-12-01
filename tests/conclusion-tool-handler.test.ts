@@ -4,24 +4,30 @@ import { createToolHandler } from "../lib/hooks/viva/tool-handlers";
 import { createAudioPipeline } from "../lib/hooks/viva/audio-pipeline";
 import { useVivaStore } from "../lib/store/viva-store";
 import { getAuthToken, setTokenGetter } from "../lib/api/axios";
+import { buildTranscript } from "../lib/viva/transcript-payload";
 import { ConversationState, PlaybackState } from "../types/viva";
 
-test("conclusion saves actionable guidance in the same report exactly once", async () => {
+const SAVED = { status: "completed" } as const;
+
+/** A short conversation in the store, as the live captions leave it. */
+function converse() {
+  useVivaStore.getState().addTranscript({
+    role: "assistant",
+    text: "Why do leaves need light?",
+    isFinal: true,
+  });
+  useVivaStore.getState().addTranscript({
+    role: "user",
+    text: "Light gives the energy to make food.",
+    isFinal: false,
+  });
+}
+
+test("conclusion saves the conversation once and marks the viva concluded", async () => {
   useVivaStore.getState().resetSession();
   useVivaStore.setState({ sessionId: "existing-report" });
-  const report = {
-    score: 7,
-    summary:
-      "Explained the cause after a meaningful hint; transfer was not tested in this short session.",
-    strong_points: ["Identified the core concept independently."],
-    areas_of_improvement: [
-      "Practise explaining the cause without hints using a changed condition.",
-    ],
-    next_steps: [
-      "Predict a changed outcome, then explain the cause without hints.",
-    ],
-    coverage_note: "One short session; transfer was not tested.",
-  };
+  converse();
+  const expected = buildTranscript(useVivaStore.getState().transcripts);
   let writes = 0;
   const handler = createToolHandler({
     setError: (error) => {
@@ -35,24 +41,20 @@ test("conclusion saves actionable guidance in the same report exactly once", asy
       writes++;
       assert.deepEqual(payload, {
         viva_session_id: "existing-report",
-        ...report,
+        transcript: expected,
       });
-      return {
-        status: "completed",
-        score: payload.score,
-        final_feedback: payload.summary,
-      };
+      return SAVED;
     },
   });
   try {
-    // A stale experimental token's extra field cannot block the existing report.
-    await handler(
-      "conclude_viva",
-      { ...report, assessment: { malformed: true } },
-      "call-1",
-    );
-    await handler("conclude_viva", report, "call-2");
+    // conclude_viva takes no arguments; anything sent with it is ignored.
+    await handler("conclude_viva", { score: 7 }, "call-1");
+    await handler("conclude_viva", {}, "call-2");
     assert.equal(writes, 1);
+    assert.equal(expected.turns.length, 2);
+    assert.deepEqual(useVivaStore.getState().conclusionData, {
+      sessionId: "existing-report",
+    });
   } finally {
     useVivaStore.getState().resetSession();
   }
@@ -70,31 +72,25 @@ test("repeated Gemini conclusion calls save once per session", async () => {
     getToken: async () => null,
     saveConclusion: async () => {
       writes++;
-      return { status: "completed", score: 2, final_feedback: "done" };
+      return SAVED;
     },
   });
-  const args = {
-    score: 2,
-    summary: "done",
-    strong_points: [],
-    areas_of_improvement: [],
-  };
   try {
     await Promise.all([
-      handler("conclude_viva", args, "call-1"),
-      handler("conclude_viva", args, "call-2"),
+      handler("conclude_viva", {}, "call-1"),
+      handler("conclude_viva", {}, "call-2"),
     ]);
-    await handler("conclude_viva", args, "call-3");
+    await handler("conclude_viva", {}, "call-3");
     assert.equal(writes, 1);
     useVivaStore.setState({ sessionId: "session-two" });
-    await handler("conclude_viva", args, "call-4");
+    await handler("conclude_viva", {}, "call-4");
     assert.equal(writes, 2);
   } finally {
     useVivaStore.getState().resetSession();
   }
 });
 
-test("failed feedback save requests abandonment instead of reporting completion", async () => {
+test("a failed save requests abandonment instead of reporting completion", async () => {
   useVivaStore.getState().resetSession();
   useVivaStore.setState({ sessionId: "session-one" });
   let completed = 0;
@@ -117,19 +113,11 @@ test("failed feedback save requests abandonment instead of reporting completion"
     },
   });
   try {
-    await handler(
-      "conclude_viva",
-      {
-        score: 2,
-        summary: "done",
-        strong_points: [],
-        areas_of_improvement: [],
-      },
-      "call-1",
-    );
+    await handler("conclude_viva", {}, "call-1");
     assert.equal(completed, 0);
     assert.equal(abandoned, 1);
     assert.equal(saving.current, false);
+    assert.equal(useVivaStore.getState().conclusionData, null);
   } finally {
     useVivaStore.getState().resetSession();
   }
@@ -158,23 +146,10 @@ test("saved conclusion waits for queued audio even before playback starts", asyn
     hasPendingPlayback: () => true,
     isConclusionPendingRef: pending,
     getToken: async () => null,
-    saveConclusion: async () => ({
-      status: "completed",
-      score: 9,
-      final_feedback: "done",
-    }),
+    saveConclusion: async () => SAVED,
   });
   try {
-    await handler(
-      "conclude_viva",
-      {
-        score: 9,
-        summary: "done",
-        strong_points: [],
-        areas_of_improvement: [],
-      },
-      "call-1",
-    );
+    await handler("conclude_viva", {}, "call-1");
     assert.equal(pending.current, true);
     assert.equal(completed, 0);
     const playback = pipeline.createPlaybackCallbacks();
@@ -234,16 +209,10 @@ test("cancelled call during token preparation never starts backend write", async
       }),
     saveConclusion: async () => {
       writes++;
-      return { status: "completed", score: 1, final_feedback: "done" };
+      return SAVED;
     },
   });
-  const args = {
-    score: 1,
-    summary: "done",
-    strong_points: [],
-    areas_of_improvement: [],
-  };
-  const pending = handler("conclude_viva", args, "call-1");
+  const pending = handler("conclude_viva", {}, "call-1");
   handler.cancel(["call-1"]);
   release("token");
   await pending;
@@ -252,7 +221,7 @@ test("cancelled call during token preparation never starts backend write", async
   useVivaStore.getState().resetSession();
 });
 
-test("missing correlation ID or invalid arguments cannot conclude the viva", async () => {
+test("a call without a correlation ID cannot conclude the viva", async () => {
   useVivaStore.getState().resetSession();
   useVivaStore.setState({ sessionId: "session-one" });
   let writes = 0;
@@ -264,21 +233,15 @@ test("missing correlation ID or invalid arguments cannot conclude the viva", asy
     getToken: async () => null,
     saveConclusion: async () => {
       writes++;
-      return { status: "completed", score: 1, final_feedback: "done" };
+      return SAVED;
     },
   });
-  await handler("conclude_viva", {
-    score: 1,
-    summary: "done",
-    strong_points: [],
-    areas_of_improvement: [],
-  });
-  await handler("conclude_viva", { score: 1 }, "call-1");
+  await handler("conclude_viva", {});
   assert.equal(writes, 0);
   useVivaStore.getState().resetSession();
 });
 
-test("malformed duplicate cannot invalidate a report already saving or saved", async () => {
+test("a duplicate cannot disturb a conclusion already saving or saved", async () => {
   useVivaStore.getState().resetSession();
   useVivaStore.setState({ sessionId: "existing-report" });
   let release!: () => void;
@@ -301,26 +264,14 @@ test("malformed duplicate cannot invalidate a report already saving or saved", a
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return {
-        status: "completed",
-        score: 8,
-        final_feedback: "existing report",
-      };
+      return SAVED;
     },
   });
   try {
-    const saving = handler(
-      "conclude_viva",
-      {
-        score: 8,
-        summary: "existing report",
-        strong_points: [],
-        areas_of_improvement: [],
-      },
-      "original",
-    );
+    const saving = handler("conclude_viva", {}, "original");
     await Promise.resolve();
-    await handler("conclude_viva", { score: 1 }, "duplicate-during-save");
+    await handler("conclude_viva", {}, "duplicate-during-save");
+    await handler("conclude_viva", {});
     release();
     await saving;
     await handler("conclude_viva", {}, "duplicate-after-save");
@@ -332,7 +283,7 @@ test("malformed duplicate cannot invalidate a report already saving or saved", a
   }
 });
 
-test("invalid first conclusion clears stale speaking and exits without generating another report", async () => {
+test("a rejected first conclusion clears stale speaking and exits without saving later", async () => {
   useVivaStore.getState().resetSession();
   useVivaStore.setState({ sessionId: "invalid-report" });
   let conversation = ConversationState.SPEAKING;
@@ -371,30 +322,18 @@ test("invalid first conclusion clears stale speaking and exits without generatin
     },
     saveConclusion: async () => {
       writes++;
-      return { status: "completed", score: 8, final_feedback: "done" };
+      return SAVED;
     },
   });
   try {
-    await handler(
-      "conclude_viva",
-      { score: 8, summary: "", strong_points: [], areas_of_improvement: [] },
-      "invalid",
-    );
+    // No call ID: the conclusion cannot be correlated, so it is rejected.
+    await handler("conclude_viva", {});
     assert.equal(boundary, 1);
     assert.equal(conversation, ConversationState.LISTENING);
     assert.equal(playback, PlaybackState.IDLE);
     assert.equal(playing.current, false);
     assert.equal(failures, 1);
-    await handler(
-      "conclude_viva",
-      {
-        score: 8,
-        summary: "done",
-        strong_points: [],
-        areas_of_improvement: [],
-      },
-      "late",
-    );
+    await handler("conclude_viva", {}, "late");
     assert.equal(writes, 0);
     assert.equal(failures, 1);
   } finally {
@@ -402,7 +341,7 @@ test("invalid first conclusion clears stale speaking and exits without generatin
   }
 });
 
-test("saving the report never replaces the app's source of fresh tokens", async () => {
+test("saving the conversation never replaces the app's source of fresh tokens", async () => {
   useVivaStore.getState().resetSession();
   useVivaStore.setState({ sessionId: "fresh-token" });
   // The app registers one token source at start-up. An earlier version froze
@@ -416,23 +355,10 @@ test("saving the report never replaces the app's source of fresh tokens", async 
     hasPendingPlayback: () => false,
     isConclusionPendingRef: { current: false },
     getToken: getAuthToken,
-    saveConclusion: async (payload) => ({
-      status: "completed",
-      score: payload.score,
-      final_feedback: payload.summary,
-    }),
+    saveConclusion: async () => SAVED,
   });
   try {
-    await handler(
-      "conclude_viva",
-      {
-        score: 7,
-        summary: "Clear.",
-        strong_points: [],
-        areas_of_improvement: [],
-      },
-      "call-1",
-    );
+    await handler("conclude_viva", {}, "call-1");
 
     assert.equal(await getAuthToken(), "second");
     assert.equal(await getAuthToken(), "third");

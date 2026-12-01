@@ -45,7 +45,7 @@ const CHOICE = {
   topic_count: 0,
   voice: "Puck",
 };
-const SCORE = { score: 7, total: 10, feedback: "Clear on cells." };
+const CONCLUDED = { sessionId: "session-1" };
 
 const names = () => sent.events.map(([name]) => name);
 const engine = (changes: Partial<ReturnType<typeof useVivaStore.getState>>) =>
@@ -78,12 +78,12 @@ describe("beginning", () => {
 });
 
 describe("how a viva ends", () => {
-  test("finished: the examiner concluded and the score is in", () => {
+  test("finished: the examiner concluded and the conversation was saved", () => {
     trackViva("session-1", CHOICE);
     now += 125_000;
     sent.turns = 6;
 
-    engine({ sessionState: SessionState.COMPLETED, conclusionData: SCORE });
+    engine({ sessionState: SessionState.COMPLETED, conclusionData: CONCLUDED });
 
     expect(sent.events.at(-1)).toEqual([
       "viva_finished",
@@ -91,27 +91,26 @@ describe("how a viva ends", () => {
         viva_session_id: "session-1",
         duration_seconds: 125,
         turns: 6,
-        score: 7,
-        total: 10,
       },
     ]);
   });
 
-  test("a score that arrives a moment after completion is waited for, not lost", () => {
+  test("a conclusion saved a moment after completion is waited for, not lost", () => {
     trackViva("session-1", CHOICE);
 
     engine({ sessionState: SessionState.COMPLETED });
     expect(names()).toEqual(["viva_started"]);
 
-    engine({ conclusionData: SCORE });
-    expect(sent.events.at(-1)?.[1]).toMatchObject({ score: 7, total: 10 });
+    engine({ conclusionData: CONCLUDED });
+    expect(names()).toEqual(["viva_started", "viva_finished"]);
+    expect(sent.events.at(-1)?.[1]).not.toHaveProperty("score");
   });
 
   test("it is said once, however many times the state changes afterwards", () => {
     trackViva("session-1", CHOICE);
 
-    engine({ sessionState: SessionState.COMPLETED, conclusionData: SCORE });
-    engine({ conclusionData: { ...SCORE, score: 8 } });
+    engine({ sessionState: SessionState.COMPLETED, conclusionData: CONCLUDED });
+    engine({ conclusionData: { sessionId: "session-1" } });
     engine({ sessionState: SessionState.ERROR });
 
     expect(names()).toEqual(["viva_started", "viva_finished"]);
@@ -147,7 +146,7 @@ describe("how a viva ends", () => {
     ]);
   });
 
-  test("completed, and the score never came: still a finish, with no score claimed", () => {
+  test("completed, and the conclusion never arrived: still a finish", () => {
     const viva = trackViva("session-1", CHOICE);
     engine({ sessionState: SessionState.COMPLETED });
 
@@ -159,8 +158,6 @@ describe("how a viva ends", () => {
         viva_session_id: "session-1",
         duration_seconds: 0,
         turns: 0,
-        score: null,
-        total: null,
       },
     ]);
   });
@@ -169,7 +166,7 @@ describe("how a viva ends", () => {
 describe("leaving", () => {
   test("after an ending says nothing more, and detaches the viva's ID", () => {
     const viva = trackViva("session-1", CHOICE);
-    engine({ sessionState: SessionState.COMPLETED, conclusionData: SCORE });
+    engine({ sessionState: SessionState.COMPLETED, conclusionData: CONCLUDED });
 
     viva.leave();
 
@@ -201,7 +198,7 @@ describe("leaving", () => {
 
   test("one viva's ending is never read as the next one's", () => {
     const first = trackViva("session-1", CHOICE);
-    engine({ sessionState: SessionState.COMPLETED, conclusionData: SCORE });
+    engine({ sessionState: SessionState.COMPLETED, conclusionData: CONCLUDED });
     first.leave();
     useVivaStore.getState().resetSession();
 

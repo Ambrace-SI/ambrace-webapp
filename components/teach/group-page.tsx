@@ -66,13 +66,10 @@ import {
   useReplaceJoinCode,
 } from "@/lib/groups/use-groups";
 import { isOverdue, localDay } from "@/lib/groups/viva-stage";
-import { educatorTypeOf, membersNoun } from "@/lib/groups/wording";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { useMe } from "@/lib/hooks/use-me";
 import { cn } from "@/lib/utils";
 import type { Assignment } from "@/types/assignments";
 import type { GroupDetail, GroupMember } from "@/types/groups";
-import type { EducatorType } from "@/types/profile";
 
 const JOINED = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
@@ -106,9 +103,7 @@ function byOldest<T>(items: T[], at: (item: T) => string): T[] {
  */
 export function GroupPage() {
   const groupId = useSearchParams().get(GROUP_ID_PARAM);
-  const { data: me } = useMe();
   const { data: group, error, refetch, isRefetching } = useGroup(groupId);
-  const kind = educatorTypeOf(me?.profile);
   const [panel, setPanel] = useState<Panel>(null);
   const [tab, setTab] = useState<Tab>("vivas");
 
@@ -154,7 +149,7 @@ export function GroupPage() {
       <header className="flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
           <BackLink href={TEACH_PATH}>Your groups</BackLink>
-          <GroupMenu kind={kind} onOpen={setPanel} />
+          <GroupMenu onOpen={setPanel} />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-2">
@@ -180,17 +175,10 @@ export function GroupPage() {
         </div>
       </header>
 
-      <GroupTabs
-        group={group}
-        kind={kind}
-        tab={tab}
-        onTab={setTab}
-        onInvite={invite}
-      />
+      <GroupTabs group={group} tab={tab} onTab={setTab} onInvite={invite} />
 
       <InviteSheet
         group={group}
-        kind={kind}
         open={panel === "invite"}
         onOpenChange={close}
       />
@@ -202,7 +190,6 @@ export function GroupPage() {
       />
       <DeleteGroupDialog
         group={group}
-        kind={kind}
         open={panel === "delete"}
         onOpenChange={close}
       />
@@ -210,13 +197,7 @@ export function GroupPage() {
   );
 }
 
-function GroupMenu({
-  kind,
-  onOpen,
-}: {
-  kind: EducatorType;
-  onOpen: (panel: Panel) => void;
-}) {
+function GroupMenu({ onOpen }: { onOpen: (panel: Panel) => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -227,7 +208,7 @@ function GroupMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => onOpen("invite")}>
           <UserPlusIcon aria-hidden="true" />
-          Invite {membersNoun(kind)}
+          Invite students
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => onOpen("rename")}>
           <PencilIcon aria-hidden="true" />
@@ -257,13 +238,11 @@ const SWIPE_PX = 60;
  */
 function GroupTabs({
   group,
-  kind,
   tab,
   onTab,
   onInvite,
 }: {
   group: GroupDetail;
-  kind: EducatorType;
   tab: Tab;
   onTab: (tab: Tab) => void;
   onInvite: () => void;
@@ -279,7 +258,7 @@ function GroupTabs({
     },
     {
       id: "students",
-      label: kind === "parent" ? "Children" : "Students",
+      label: "Students",
       icon: <UsersIcon aria-hidden="true" />,
       count: group.member_count,
     },
@@ -366,9 +345,9 @@ function GroupTabs({
         )}
       >
         {tab === "vivas" ? (
-          <VivaList group={group} kind={kind} onInvite={onInvite} />
+          <VivaList group={group} onInvite={onInvite} />
         ) : (
-          <StudentList group={group} kind={kind} onInvite={onInvite} />
+          <StudentList group={group} onInvite={onInvite} />
         )}
       </div>
     </section>
@@ -380,11 +359,9 @@ function GroupTabs({
 /** Every viva set in the group, the first one set at the top. */
 function VivaList({
   group,
-  kind,
   onInvite,
 }: {
   group: GroupDetail;
-  kind: EducatorType;
   onInvite: () => void;
 }) {
   const {
@@ -421,19 +398,19 @@ function VivaList({
   if (assignments.length === 0) {
     return group.member_count === 0 ? (
       <EmptyState
-        title={`Invite your ${membersNoun(kind)} first`}
+        title="Invite your students first"
         body="Share a link or code. Once they join, set a viva and their reports come back here."
         action={
           <Button variant="ember" size="touch" onClick={onInvite}>
             <UserPlusIcon aria-hidden="true" />
-            Invite {membersNoun(kind)}
+            Invite students
           </Button>
         }
       />
     ) : (
       <EmptyState
         title="No vivas yet"
-        body={`Pick a chapter and your ${membersNoun(kind)} will see it on their home page.`}
+        body="Pick a chapter and your students will see it on their home page."
         action={
           <Button asChild variant="outline" size="touch">
             <Link href={teachAssignPath(group.group_id)}>
@@ -467,23 +444,20 @@ function VivaList({
 /** Everyone who joined, the first to join at the top, with a way to invite more. */
 function StudentList({
   group,
-  kind,
   onInvite,
 }: {
   group: GroupDetail;
-  kind: EducatorType;
   onInvite: () => void;
 }) {
-  const noun = membersNoun(kind);
   if (group.members.length === 0) {
     return (
       <EmptyState
-        title={`No ${noun} yet`}
+        title="No students yet"
         body="Share the link or code. Joining is their choice, and once they're in, the vivas you set appear on their home page."
         action={
           <Button variant="ember" size="touch" onClick={onInvite}>
             <UserPlusIcon aria-hidden="true" />
-            Invite {noun}
+            Invite students
           </Button>
         }
       />
@@ -497,7 +471,7 @@ function StudentList({
         </p>
         <Button variant="outline" size="touch" onClick={onInvite}>
           <UserPlusIcon aria-hidden="true" />
-          Invite {noun}
+          Invite students
         </Button>
       </div>
       <ul className="glass-card flex flex-col divide-y divide-border rounded-2xl">
@@ -678,12 +652,10 @@ function SidePanel({
  */
 function InviteSheet({
   group,
-  kind,
   open,
   onOpenChange,
 }: {
   group: GroupDetail;
-  kind: EducatorType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -726,7 +698,7 @@ function InviteSheet({
 
   return (
     <SidePanel
-      title={`Invite ${membersNoun(kind)}`}
+      title="Invite students"
       description="They open the link or enter the code after signing in. Joining lets you see the reports of vivas you set them."
       open={open}
       onOpenChange={onOpenChange}
@@ -889,12 +861,10 @@ function MemberRow({
  */
 function DeleteGroupDialog({
   group,
-  kind,
   open,
   onOpenChange,
 }: {
   group: GroupDetail;
-  kind: EducatorType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -920,9 +890,9 @@ function DeleteGroupDialog({
           Delete {group.name}?
         </DialogTitle>
         <DialogDescription className="text-muted-foreground">
-          This removes it for everyone. Its {membersNoun(kind)} leave the group,
-          its link stops working, and its vivas and reports are deleted. This
-          can&apos;t be undone.
+          This removes it for everyone. Its students leave the group, its link
+          stops working, and its vivas and reports are deleted. This can&apos;t
+          be undone.
         </DialogDescription>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>

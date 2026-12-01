@@ -105,10 +105,6 @@ const TEACHER: Me = {
     updated_at: "2026-11-24T09:00:00Z",
   },
 };
-const PARENT: Me = {
-  ...TEACHER,
-  profile: { ...TEACHER.profile!, account_type: "parent" },
-};
 
 const SUMMARY: GroupSummary = {
   group_id: "g1",
@@ -200,16 +196,6 @@ describe("the teacher's start page", () => {
     expect(newGroupDialog.isOpen()).toBe(true);
   });
 
-  test("a parent is spoken to about children, not students", async () => {
-    groupsApi.listOwnedGroups.mockResolvedValue([]);
-    renderWith(<TeachHome />, PARENT);
-
-    await screen.findByText("One group for your children.");
-    expect(screen.getByText(/join with one tap/).textContent).toMatch(
-      /Your children/,
-    );
-  });
-
   test("lists each group with its class and size, linking to it", async () => {
     groupsApi.listOwnedGroups.mockResolvedValue([SUMMARY]);
     renderWith(<TeachHome />);
@@ -284,39 +270,6 @@ describe("creating a group", () => {
 
     await screen.findByText(/couldn't save that/);
     expect(newGroupDialog.isOpen()).toBe(true);
-  });
-
-  test("a parent can leave the class out", async () => {
-    groupsApi.createGroup.mockResolvedValue({
-      ...GROUP,
-      class_level: null,
-      members: [],
-    });
-    const { user } = renderWith(<NewGroupDialog />, PARENT);
-    act(() => newGroupDialog.open());
-
-    expect(await screen.findByText("Optional")).toBeTruthy();
-    await user.type(screen.getByLabelText("Group name"), "Home");
-    await user.click(screen.getByRole("button", { name: "Create group" }));
-
-    await waitFor(() =>
-      expect(groupsApi.createGroup).toHaveBeenCalledWith({
-        name: "Home",
-        class_level: null,
-      }),
-    );
-  });
-
-  test("if the server wants a class, the class field says so", async () => {
-    groupsApi.createGroup.mockRejectedValue(failure(422));
-    const { user } = renderWith(<NewGroupDialog />, PARENT);
-    act(() => newGroupDialog.open());
-
-    await user.type(await screen.findByLabelText("Group name"), "Home");
-    await user.click(screen.getByRole("button", { name: "Create group" }));
-
-    await screen.findByText("Pick the class this group is for.");
-    expect(screen.queryByText(/couldn't save that/)).toBeNull();
   });
 
   test("names with hidden characters are refused before sending", async () => {
@@ -633,20 +586,20 @@ describe("a group's page", () => {
     await screen.findByRole("dialog", { name: "Invite students" });
   });
 
-  test("an empty group leads with inviting, and its Children tab says so", async () => {
+  test("an empty group leads with inviting, and its Students tab says so", async () => {
     groupsApi.getGroup.mockResolvedValue({
       ...GROUP,
       member_count: 0,
       members: [],
     });
-    const { user } = renderWith(<GroupPage />, PARENT);
+    const { user } = renderWith(<GroupPage />);
 
-    await screen.findByRole("heading", { name: "Invite your children first" });
-    await openTab(user, /Children/);
-    await screen.findByRole("heading", { name: "No children yet" });
-    await user.click(screen.getByRole("button", { name: "Invite children" }));
+    await screen.findByRole("heading", { name: "Invite your students first" });
+    await openTab(user, /Students/);
+    await screen.findByRole("heading", { name: "No students yet" });
+    await user.click(screen.getByRole("button", { name: "Invite students" }));
 
-    await screen.findByRole("dialog", { name: "Invite children" });
+    await screen.findByRole("dialog", { name: "Invite students" });
   });
 
   test("inviting from the empty state opens the invite panel", async () => {

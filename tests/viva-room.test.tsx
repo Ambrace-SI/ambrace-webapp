@@ -511,7 +511,7 @@ describe("leaving the page", () => {
     const view = await inLiveViva();
     engineState({
       sessionState: SessionState.CONCLUDING,
-      conclusionData: { score: 7, total: 10, feedback: "Clear." },
+      conclusionData: { sessionId: "session-1" },
     });
 
     view.unmount();

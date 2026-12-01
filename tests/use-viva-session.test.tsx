@@ -166,12 +166,8 @@ async function inConversation() {
   return { hook, client, player, recorder: parts.recorders[0] };
 }
 
-const REPORT = {
-  score: 7,
-  summary: "Clear on cells.",
-  strong_points: ["Named the nucleus."],
-  areas_of_improvement: ["Organelles."],
-};
+// conclude_viva carries no arguments; the feedback is written by the server.
+const REPORT = {};
 
 beforeEach(() => {
   parts.clients.length = 0;
@@ -390,7 +386,7 @@ describe("finishing", () => {
     expect(abandonViva).not.toHaveBeenCalled();
   });
 
-  test("the examiner's report is saved, and the viva completes once its goodbye has played", async () => {
+  test("the conversation is saved, and the viva completes once its goodbye has played", async () => {
     const { hook, client, player, recorder } = await inConversation();
     await act(() => hook.result.current.requestConclusion());
     // The goodbye is still in the speaker when the report arrives.
@@ -408,13 +404,9 @@ describe("finishing", () => {
     await waitFor(() => expect(state().conclusionData).not.toBeNull());
     expect(concludeViva).toHaveBeenCalledWith({
       viva_session_id: "session-1",
-      ...REPORT,
+      transcript: expect.objectContaining({ source: "gemini-live-v1" }),
     });
-    expect(state().conclusionData).toEqual({
-      score: 7,
-      total: 10,
-      feedback: "Clear on cells.",
-    });
+    expect(state().conclusionData).toEqual({ sessionId: "session-1" });
     expect(state().sessionState).toBe(SessionState.CONCLUDING);
 
     act(() => player.callbacks.onPlayEnd());

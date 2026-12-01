@@ -14,7 +14,7 @@
  * student is lives on their PostHog person (`identity.ts`), not on events.
  */
 
-import type { AccountType, EducatorType } from "@/types/profile";
+import type { AccountType } from "@/types/profile";
 
 import { captureEvent, readAnalyticsSettings } from "./posthog";
 
@@ -35,7 +35,7 @@ export type ProductEvents = {
   /** The required part of the profile was saved for the first time. */
   onboarding_completed: {
     account_type: AccountType;
-    /** A student's class; null for teachers and parents. */
+    /** A student's class; null for teachers. */
     class_level: number | null;
   };
   /** The optional part was saved too, rather than skipped. */
@@ -47,13 +47,8 @@ export type ProductEvents = {
   viva_start_failed: VivaChoiceProperties & { status: number | null };
   /** The room opened: the viva exists and the microphone is being asked for. */
   viva_started: VivaChoiceProperties & VivaSessionProperties;
-  /**
-   * The examiner concluded. `score` and `total` are missing only when the viva
-   * completed and no score ever arrived.
-   */
+  /** The examiner concluded and the conversation was saved. There is no score. */
   viva_finished: VivaSessionProperties & {
-    score: number | null;
-    total: number | null;
     duration_seconds: number;
     turns: number;
   };
@@ -74,30 +69,40 @@ export type ProductEvents = {
    */
   microphone_unheard: VivaSessionProperties;
 
-  /** A report was opened and had something to show. */
+  /**
+   * A report was opened and its feedback was ready. Counts only: how many
+   * concepts sat at each stage, never what was said.
+   */
   report_viewed: VivaSessionProperties & {
-    score: number;
     class_level: string;
-    strong_points: number;
-    areas_to_improve: number;
+    evidence_status: "assessed" | "insufficient_evidence";
+    starting: number;
+    building: number;
+    secure: number;
+    extending: number;
+    strengths: number;
+    areas_to_work_on: number;
   };
-  /** A report was opened for a viva that ended before one was written. */
+  /** A report was opened for a viva that ended before it was concluded. */
   report_empty: VivaSessionProperties;
+  /** The feedback could not be written after every retry; `attempts` made. */
+  feedback_failed: VivaSessionProperties & { attempts: number };
 
   /**
    * The student answered one of the two questions at the end of a report.
    * `about` says which: the viva itself, or what the examiner wrote about it.
-   * `score` is the viva's, so a rating can be read beside how it went.
+   * `evidence_status` lets a rating be read beside whether there was enough
+   * to assess.
    */
   viva_feedback_given: VivaSessionProperties & {
     about: FeedbackSubject;
     rating: FeedbackRating;
-    score: number;
+    evidence_status: "assessed" | "insufficient_evidence";
   };
   /** The student closed the questions; `at` is the one they were on. */
   viva_feedback_dismissed: VivaSessionProperties & { at: FeedbackSubject };
 
-  /** A teacher or parent created a group. Never its name or its code. */
+  /** A teacher created a group. Never its name or its code. */
   group_created: { class_level: number | null };
   /** The owner replaced the code; the old link stopped working. */
   group_code_replaced: Record<string, never>;
@@ -124,7 +129,7 @@ export type ProductEvents = {
   /** A student opened an invite link; `found` is false for a dead code. */
   group_invite_opened: { found: boolean };
   /** A student joined: they agreed to share results with the group's owner. */
-  group_joined: { owner_type: EducatorType };
+  group_joined: Record<string, never>;
 };
 
 /** What a feedback question is about: the viva, or the report written on it. */

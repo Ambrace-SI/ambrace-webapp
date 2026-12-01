@@ -32,7 +32,7 @@ import type {
 import type { GroupDetail } from "@/types/groups";
 
 /**
- * What a teacher or parent reads once vivas are done: one viva's results
+ * What a teacher reads once vivas are done: one viva's results
  * and one student's report. Only the API, the address bar, analytics and
  * toasts are stand-ins.
  */
@@ -114,7 +114,7 @@ const RESULTS: AssignmentResults = {
       name: "Aman Gupta",
       status: "not_started",
       in_group: true,
-      score: null,
+      progress: null,
       completed_at: null,
     },
     {
@@ -122,7 +122,7 @@ const RESULTS: AssignmentResults = {
       name: "Riya Verma",
       status: "done",
       in_group: true,
-      score: 8,
+      progress: { starting: 0, building: 1, secure: 2, extending: 0 },
       completed_at: "2026-11-24T11:00:00Z",
     },
     {
@@ -130,7 +130,7 @@ const RESULTS: AssignmentResults = {
       name: "Zoya Khan",
       status: "done",
       in_group: false,
-      score: 4,
+      progress: { starting: 1, building: 1, secure: 0, extending: 0 },
       completed_at: "2026-11-23T11:00:00Z",
     },
   ],
@@ -144,12 +144,35 @@ const REPORT: StudentReport = {
   title: "Motion",
   curriculum_selection: MOTION,
   feedback: {
-    score: 8,
-    summary: "Clear on speed.",
-    strong_points: ["Defined speed"],
-    areas_of_improvement: ["Velocity has a direction"],
-    next_steps: ["Practise velocity-time graphs"],
-    coverage_note: null,
+    overview: "Clear on speed.",
+    next_goal: "Explain why velocity needs a direction.",
+    concepts: [
+      {
+        concept: "Speed",
+        stage: "secure",
+        support: "independent",
+        evidence: "Defined speed.",
+        turn_refs: ["T2"],
+      },
+    ],
+    strengths: [{ point: "Defined speed", turn_refs: ["T2"] }],
+    areas_to_work_on: [
+      {
+        point: "Velocity has a direction",
+        misconception: null,
+        turn_refs: ["T4"],
+      },
+    ],
+    next_steps: [
+      {
+        action: "Practise velocity-time graphs",
+        how_to_check: "Explain one graph aloud.",
+      },
+    ],
+    coverage_note: "One short session.",
+    evidence_status: "assessed",
+    progress: { starting: 0, building: 0, secure: 1, extending: 0 },
+    generator_id: "fake:prompt-v4",
   },
   completed_at: "2026-11-24T11:00:00Z",
 };
@@ -243,16 +266,22 @@ describe("one viva's results", () => {
     ).toBeTruthy();
 
     const riya = screen.getByRole("link", {
-      name: "Riya Verma's report, 8 out of 10",
+      name: "Riya Verma's report: 1 building · 2 got it",
     });
     expect(riya.getAttribute("href")).toBe(
       "/teach/report?id=g1&viva=a1&student=riya",
     );
     const zoya = screen.getByRole("link", { name: /Zoya Khan/ });
     expect(within(zoya).getByText(/Left the group/)).toBeTruthy();
-    // A low score is marked out; a good one is not.
-    expect(within(zoya).getByText("4").className).toMatch(/text-ember-text/);
-    expect(within(riya).getByText("8").className).not.toMatch(/ember/);
+    // No score anywhere: where the ideas sit, in words. A concept still at
+    // "starting" is marked out; the rest are not.
+    expect(screen.queryByText(/\/10|out of 10/)).toBeNull();
+    expect(
+      within(zoya).getByText("1 starting out · 1 building").className,
+    ).toMatch(/text-ember-text/);
+    expect(
+      within(riya).getByText("1 building · 2 got it").className,
+    ).not.toMatch(/ember/);
 
     const waiting = screen.getByRole("heading", { name: /Not started/ });
     expect(waiting.textContent).toBe("Not started1");
@@ -450,6 +479,15 @@ describe("a student's report, for whoever set the viva", () => {
       screen.getByRole("link", { name: "Motion results" }).getAttribute("href"),
     ).toBe("/teach/viva?id=g1&viva=a1");
     expect(analytics.track).toHaveBeenCalledWith("student_report_viewed");
+  });
+
+  test("an old viva whose report cannot be read says there is none to show", async () => {
+    groupsApi.getStudentReport.mockResolvedValue({ ...REPORT, feedback: null });
+    renderWith(<StudentResultReport />);
+
+    await screen.findByRole("heading", { name: "Motion" });
+    expect(screen.getByText(/there is no report to show/)).toBeTruthy();
+    expect(screen.queryByText("Clear on speed.")).toBeNull();
   });
 
   test("notes when the student has since left", async () => {

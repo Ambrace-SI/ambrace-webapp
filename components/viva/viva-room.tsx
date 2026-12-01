@@ -168,7 +168,7 @@ export function VivaRoom() {
     );
   }
 
-  /** A viva a teacher or parent set: the server builds it from the assignment. */
+  /** A viva a teacher set: the server builds it from the assignment. */
   function startAssigned(assignment: StudentAssignment) {
     return begin(assignment.curriculum_selection, DEFAULT_VOICE, () =>
       startAssignment(assignment.group_id, assignment.assignment_id),

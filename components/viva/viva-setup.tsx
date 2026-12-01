@@ -46,7 +46,7 @@ export function VivaSetup({
   starting: boolean;
   error: string | null;
   onStart: (choice: VivaChoice) => void;
-  /** Starts a viva a teacher or parent set; none are offered without it. */
+  /** Starts a viva a teacher set; none are offered without it. */
   onStartAssigned?: (assignment: StudentAssignment) => void;
 }) {
   // Only students reach this screen (the gate sends educators to /teach), and

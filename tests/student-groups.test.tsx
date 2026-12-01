@@ -59,16 +59,14 @@ const CLASS_9A: JoinedGroup = {
   group_id: "g1",
   name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   class_level: 9,
   joined_at: "2026-11-24T10:00:00Z",
 };
 const FAMILY: JoinedGroup = {
   ...CLASS_9A,
   group_id: "g2",
-  name: "Home",
+  name: "Home tuition",
   owner_name: "Anita",
-  owner_type: "parent",
   class_level: null,
 };
 
@@ -77,7 +75,6 @@ const VIVA: StudentAssignment = {
   group_id: "g1",
   group_name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   title: "Motion",
   subject_name: "Science",
   curriculum_selection: {
@@ -91,7 +88,6 @@ const VIVA: StudentAssignment = {
   due_on: null,
   created_at: "2026-11-24T10:00:00Z",
   status: "pending",
-  score: null,
   session_id: null,
 };
 
@@ -128,9 +124,9 @@ describe("the list of a student's groups", () => {
     );
     expect(first.getAttribute("href")).toBe("/groups/group?id=g1");
     expect(first.textContent).toMatch(/Teacher · Meera Sharma · Class 9/);
-    expect(screen.getByRole("link", { name: /Home/ }).textContent).toMatch(
-      /Parent · Anita$/,
-    );
+    expect(
+      screen.getByRole("link", { name: /Home tuition/ }).textContent,
+    ).toMatch(/Teacher · Anita$/);
   });
 
   test("Join a group opens the code box in a window that can be closed", async () => {
@@ -246,7 +242,7 @@ describe("one group, as its student sees it", () => {
     expect(address.replace).not.toHaveBeenCalled();
   });
 
-  test("lists the group's vivas: Start for one to do, score and report once done", async () => {
+  test("lists the group's vivas: Start for one to do, the report once done", async () => {
     groupsApi.listJoinedGroups.mockResolvedValue([CLASS_9A]);
     groupsApi.listAssigned.mockResolvedValue([
       { ...VIVA, assignment_id: "a1", title: "Motion", due_on: "2099-01-02" },
@@ -255,7 +251,6 @@ describe("one group, as its student sees it", () => {
         assignment_id: "a2",
         title: "Force",
         status: "done",
-        score: 7,
         session_id: "s1",
       },
       // Another group's viva is not shown here.
@@ -266,8 +261,10 @@ describe("one group, as its student sees it", () => {
     const start = await screen.findByRole("link", { name: "Start Motion" });
     expect(start.getAttribute("href")).toBe("/?assignment=a1");
     expect(screen.getByText(/Science · Due/)).toBeTruthy();
-    const report = screen.getByRole("link", { name: /7\/10 Report/ });
+    const report = screen.getByRole("link", { name: "Report" });
     expect(report.getAttribute("href")).toBe("/v?id=s1");
+    // No score: the report is where feedback is read.
+    expect(screen.queryByText(/\/10/)).toBeNull();
     expect(screen.queryByText("Fractions")).toBeNull();
   });
 
