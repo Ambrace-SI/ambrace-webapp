@@ -66,7 +66,8 @@ export type StudentReport = {
   assignment_id: string;
   title: string;
   curriculum_selection: CurriculumSelection;
-  feedback: ResultFeedback;
+  /** Null when the saved feedback could not be read (written before AMBRACE-91). */
+  feedback: ResultFeedback | null;
   completed_at: string;
 };
 

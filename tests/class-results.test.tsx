@@ -481,6 +481,15 @@ describe("a student's report, for whoever set the viva", () => {
     expect(analytics.track).toHaveBeenCalledWith("student_report_viewed");
   });
 
+  test("an old viva whose report cannot be read says there is none to show", async () => {
+    groupsApi.getStudentReport.mockResolvedValue({ ...REPORT, feedback: null });
+    renderWith(<StudentResultReport />);
+
+    await screen.findByRole("heading", { name: "Motion" });
+    expect(screen.getByText(/there is no report to show/)).toBeTruthy();
+    expect(screen.queryByText("Clear on speed.")).toBeNull();
+  });
+
   test("notes when the student has since left", async () => {
     groupsApi.getStudentReport.mockResolvedValue({
       ...REPORT,

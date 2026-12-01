@@ -456,7 +456,14 @@ export function StudentResultReport() {
         <h1 className="text-2xl tracking-tight sm:text-3xl">{data.title}</h1>
       </header>
 
-      <ReportBody feedback={data.feedback} />
+      {data.feedback ? (
+        <ReportBody feedback={data.feedback} />
+      ) : (
+        <p className="text-muted-foreground">
+          This viva was done before reports were written from the conversation,
+          so there is no report to show.
+        </p>
+      )}
 
       <p className="border-t border-border pt-6 text-sm text-muted-foreground">
         This is the report {firstName} was given. What they said in the viva
