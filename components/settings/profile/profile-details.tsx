@@ -47,7 +47,7 @@ type EditorProps = {
 /** One detail of the profile: how its row reads, and how it is edited. */
 type Detail = {
   key: keyof ProfileDraft;
-  /** A teacher's or parent's classes belong to their groups, not to them. */
+  /** A teacher's classes belong to their groups, not to them. */
   studentsOnly?: boolean;
   /** Another field this editor also fills in, whose problems it shows. */
   alsoChecks?: keyof ProfileErrors;
@@ -86,7 +86,7 @@ const DETAILS: Detail[] = [
     description: "Decides whether you take vivas or set them for others.",
     shown: (profile) => ACCOUNT_TYPE_LABELS[profile.account_type],
     whileEditing:
-      "Teacher and parent can be swapped any time. Switching to or from student needs your groups left or deleted first.",
+      "Switching between student and teacher needs your groups left or deleted first.",
     Editor: ({ draft, update, error }) => (
       <div className="flex flex-col gap-6">
         <ChoiceChips
@@ -95,7 +95,7 @@ const DETAILS: Detail[] = [
           value={draft.accountType}
           // There is always a type: pressing the chosen one keeps it.
           onChange={(accountType) => accountType && update({ accountType })}
-          columns="grid-cols-3"
+          columns="grid-cols-2"
         />
         {/* A student needs a class; it is asked here when switching to one. */}
         {draft.accountType === "student" ? (

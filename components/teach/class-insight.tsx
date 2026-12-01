@@ -51,7 +51,7 @@ type Progress = Pick<
 
 /**
  * The server asks for 3 finished vivas, or for everyone in a group smaller
- * than that (a parent's own children), so the wording follows `min_results`.
+ * than that, so the wording follows `min_results`.
  */
 function waitingText(state: Progress): string {
   const {

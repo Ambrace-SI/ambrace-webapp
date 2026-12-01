@@ -1,7 +1,5 @@
 /** Mirrors the backend's /api/v1/groups contract (ambrace-backend/app/schemas/group.py). */
 
-import type { EducatorType } from "@/types/profile";
-
 /** A group as its owner sees it in their list. */
 export type GroupSummary = {
   group_id: string;
@@ -25,7 +23,6 @@ export type GroupDetail = GroupSummary & { members: GroupMember[] };
 export type InvitePreview = {
   group_name: string;
   owner_name: string;
-  owner_type: EducatorType;
   class_level: number | null;
   /** The student is in this group already; the page says so instead of "Join". */
   already_member: boolean;
@@ -36,7 +33,6 @@ export type JoinedGroup = {
   group_id: string;
   name: string;
   owner_name: string;
-  owner_type: EducatorType;
   class_level: number | null;
   joined_at: string;
 };

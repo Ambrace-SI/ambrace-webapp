@@ -59,16 +59,14 @@ const CLASS_9A: JoinedGroup = {
   group_id: "g1",
   name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   class_level: 9,
   joined_at: "2026-11-24T10:00:00Z",
 };
 const FAMILY: JoinedGroup = {
   ...CLASS_9A,
   group_id: "g2",
-  name: "Home",
+  name: "Home tuition",
   owner_name: "Anita",
-  owner_type: "parent",
   class_level: null,
 };
 
@@ -77,7 +75,6 @@ const VIVA: StudentAssignment = {
   group_id: "g1",
   group_name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   title: "Motion",
   subject_name: "Science",
   curriculum_selection: {
@@ -127,9 +124,9 @@ describe("the list of a student's groups", () => {
     );
     expect(first.getAttribute("href")).toBe("/groups/group?id=g1");
     expect(first.textContent).toMatch(/Teacher · Meera Sharma · Class 9/);
-    expect(screen.getByRole("link", { name: /Home/ }).textContent).toMatch(
-      /Parent · Anita$/,
-    );
+    expect(
+      screen.getByRole("link", { name: /Home tuition/ }).textContent,
+    ).toMatch(/Teacher · Anita$/);
   });
 
   test("Join a group opens the code box in a window that can be closed", async () => {

@@ -37,7 +37,6 @@ vi.mock("@/lib/groups/api", () => groupsApi);
 const PREVIEW: InvitePreview = {
   group_name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   class_level: 9,
   already_member: false,
 };
@@ -45,7 +44,6 @@ const JOINED: JoinGroupResult = {
   group_id: "g1",
   name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   class_level: 9,
   joined_at: "2026-11-24T10:00:00Z",
   already_member: false,
@@ -106,9 +104,7 @@ describe("an invite link", () => {
     await waitFor(() => expect(address.replace).toHaveBeenCalledWith("/"));
     expect(groupsApi.joinGroup).toHaveBeenCalledWith("K7QX2M");
     expect(toast.success).toHaveBeenCalledWith("You're in Class 9-A");
-    expect(analytics.track).toHaveBeenCalledWith("group_joined", {
-      owner_type: "teacher",
-    });
+    expect(analytics.track).toHaveBeenCalledWith("group_joined");
   });
 
   test.each([

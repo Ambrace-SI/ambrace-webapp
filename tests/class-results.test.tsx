@@ -32,7 +32,7 @@ import type {
 import type { GroupDetail } from "@/types/groups";
 
 /**
- * What a teacher or parent reads once vivas are done: one viva's results
+ * What a teacher reads once vivas are done: one viva's results
  * and one student's report. Only the API, the address bar, analytics and
  * toasts are stand-ins.
  */

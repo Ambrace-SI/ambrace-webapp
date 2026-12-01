@@ -535,11 +535,12 @@ describe("the first question: who the account is for", () => {
 
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     expect(screen.getByText(/change it later in Settings/)).toBeTruthy();
-    for (const who of ["I'm a student", "I'm a teacher", "I'm a parent"]) {
+    for (const who of ["I'm a student", "I'm a teacher"]) {
       expect(
         screen.getByRole("button", { name: new RegExp(who) }),
       ).toBeTruthy();
     }
+    expect(screen.queryByRole("button", { name: /parent/i })).toBeNull();
     expect(screen.queryByLabelText("What should we call you?")).toBeNull();
   });
 
@@ -560,24 +561,6 @@ describe("the first question: who the account is for", () => {
       name: "Meera Sharma",
       phone_number: "+919876543210",
       account_type: "teacher",
-    });
-  });
-
-  test("a parent is saved as a parent", async () => {
-    const user = await renderFlow(NEW_STUDENT, "I'm a parent");
-
-    await user.type(screen.getByLabelText("What should we call you?"), "Anita");
-
-    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
-    await user.click(screen.getByRole("button", { name: "Finish" }));
-
-    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
-    expect(saveProfile.mock.calls[0][0]).toMatchObject({
-      account_type: "parent",
-    });
-    expect(analytics.track).toHaveBeenCalledWith("onboarding_completed", {
-      account_type: "parent",
-      class_level: null,
     });
   });
 

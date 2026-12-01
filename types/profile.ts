@@ -18,38 +18,25 @@ export const CLASS_LEVELS = Array.from(
 );
 
 /**
- * Who the person is, as onboarding asks it. Fixed once saved.
- *
- * Teachers and parents have exactly the same powers: both are "educators"
- * and see the app's teaching side. The difference only changes wording.
+ * Who the person is, as onboarding asks it. A teacher is an "educator" and
+ * sees the app's teaching side.
  */
-export type AccountType = "student" | "teacher" | "parent";
-export type EducatorType = Exclude<AccountType, "student">;
+export type AccountType = "student" | "teacher";
 /** Which side of the app a person belongs on. */
 export type Side = "student" | "educator";
 
-export function isEducator(type: AccountType): type is EducatorType {
+export function isEducator(type: AccountType): boolean {
   return type !== "student";
 }
 
 export const sideOf = (type: AccountType): Side =>
   isEducator(type) ? "educator" : "student";
 
-export const ACCOUNT_TYPES: readonly AccountType[] = [
-  "student",
-  "teacher",
-  "parent",
-];
+export const ACCOUNT_TYPES: readonly AccountType[] = ["student", "teacher"];
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   student: "Student",
   teacher: "Teacher",
-  parent: "Parent",
-};
-
-export const EDUCATOR_LABELS: Record<EducatorType, string> = {
-  teacher: "Teacher",
-  parent: "Parent",
 };
 
 export type Profile = {
@@ -57,7 +44,7 @@ export type Profile = {
   /** E.164, e.g. "+919876543210". Null only on accounts from before it was required. */
   phone_number: string | null;
   account_type: AccountType;
-  /** A student's class. Teachers and parents have none: it is per group. */
+  /** A student's class. Teachers have none: it is per group. */
   class_level: number | null;
   board: Board | null;
   school_name: string | null;
@@ -67,8 +54,8 @@ export type Profile = {
 };
 
 /**
- * What a person can set. A student needs a name and a class; a teacher or
- * parent only a name. The type can be changed later, within the rules the
+ * What a person can set. A student needs a name and a class; a teacher only
+ * a name. The type can be changed later, within the rules the
  * server enforces (see Settings → Profile).
  */
 export type ProfileUpdate = {

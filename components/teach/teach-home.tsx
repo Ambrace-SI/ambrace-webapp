@@ -8,24 +8,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { teachGroupPath } from "@/lib/auth/routes";
 import { newGroupDialog } from "@/lib/groups/new-group-dialog";
 import { useOwnedGroups } from "@/lib/groups/use-groups";
-import {
-  educatorTypeOf,
-  groupDetails,
-  membersNoun,
-} from "@/lib/groups/wording";
-import { useMe } from "@/lib/hooks/use-me";
+import { groupDetails } from "@/lib/groups/wording";
 import type { GroupSummary } from "@/types/groups";
-import { EDUCATOR_LABELS, type EducatorType } from "@/types/profile";
 
 /**
- * Where a teacher or parent starts: their groups. With none yet, the page
+ * Where a teacher starts: their groups. With none yet, the page
  * explains the whole idea in three steps, because the first visit is the one
  * that decides whether they come back.
  */
 export function TeachHome() {
-  const { data: me } = useMe();
   const { data: groups, error, refetch, isRefetching } = useOwnedGroups();
-  const kind = educatorTypeOf(me?.profile);
 
   return (
     <main className="animate-rise mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-10 sm:px-10 sm:py-14">
@@ -48,14 +40,12 @@ export function TeachHome() {
       ) : !groups ? (
         <GroupsOutline />
       ) : groups.length === 0 ? (
-        <FirstVisit kind={kind} />
+        <FirstVisit />
       ) : (
         <>
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-col gap-2">
-              <p className="label-mono text-muted-foreground">
-                {EDUCATOR_LABELS[kind]}
-              </p>
+              <p className="label-mono text-muted-foreground">Teacher</p>
               <h1 className="text-3xl font-light tracking-tight sm:text-4xl">
                 Your groups
               </h1>
@@ -72,7 +62,7 @@ export function TeachHome() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {groups.map((group) => (
               <li key={group.group_id}>
-                <GroupCard group={group} kind={kind} />
+                <GroupCard group={group} />
               </li>
             ))}
           </ul>
@@ -82,13 +72,7 @@ export function TeachHome() {
   );
 }
 
-function GroupCard({
-  group,
-  kind,
-}: {
-  group: GroupSummary;
-  kind: EducatorType;
-}) {
+function GroupCard({ group }: { group: GroupSummary }) {
   return (
     <Link
       href={teachGroupPath(group.group_id)}
@@ -102,23 +86,20 @@ function GroupCard({
         />
       </div>
       <p className="mt-auto text-sm text-muted-foreground">
-        {groupDetails(kind, group)}
+        {groupDetails(group)}
       </p>
     </Link>
   );
 }
 
-const STEPS = (kind: EducatorType) => [
+const STEPS = [
   {
     title: "Create a group",
-    body:
-      kind === "parent"
-        ? "One group for your children."
-        : "One for each class or batch you teach.",
+    body: "One for each class or batch you teach.",
   },
   {
     title: "Share the link",
-    body: `Your ${membersNoun(kind)} join with one tap. You never type their details.`,
+    body: "Your students join with one tap. You never type their details.",
   },
   {
     title: "Set vivas, read reports",
@@ -126,23 +107,21 @@ const STEPS = (kind: EducatorType) => [
   },
 ];
 
-function FirstVisit({ kind }: { kind: EducatorType }) {
+function FirstVisit() {
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-3">
-        <p className="label-mono text-muted-foreground">
-          {EDUCATOR_LABELS[kind]}
-        </p>
+        <p className="label-mono text-muted-foreground">Teacher</p>
         <h1 className="text-3xl font-light tracking-tight sm:text-4xl">
           Set up your first group
         </h1>
         <p className="max-w-md text-muted-foreground">
-          Ambrace runs short spoken vivas with your {membersNoun(kind)} and
-          tells you how each one went.
+          Ambrace runs short spoken vivas with your students and tells you how
+          each one went.
         </p>
       </div>
       <ol className="flex flex-col gap-6">
-        {STEPS(kind).map((step, index) => (
+        {STEPS.map((step, index) => (
           <li key={step.title} className="flex gap-4">
             <span className="label-mono flex size-8 shrink-0 items-center justify-center rounded-full border border-border">
               {index + 1}

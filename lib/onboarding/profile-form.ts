@@ -118,7 +118,7 @@ export function validateRequired(draft: ProfileDraft): ProfileErrors {
     errors.phoneNumber = "Enter a valid mobile number.";
   }
 
-  // A teacher's or parent's classes belong to their groups.
+  // A teacher's classes belong to their groups.
   if (isEducator(draft.accountType)) return errors;
 
   if (draft.classLevel === null) {

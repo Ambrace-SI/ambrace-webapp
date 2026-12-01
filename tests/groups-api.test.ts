@@ -93,18 +93,16 @@ describe("the groups client calls the documented routes", () => {
 });
 
 describe("how a group is described", () => {
-  test("teachers have students, parents have children", () => {
-    expect(membersLabel("teacher", 1)).toBe("1 student");
-    expect(membersLabel("teacher", 3)).toBe("3 students");
-    expect(membersLabel("parent", 1)).toBe("1 child");
-    expect(membersLabel("parent", 2)).toBe("2 children");
+  test("counts students", () => {
+    expect(membersLabel(1)).toBe("1 student");
+    expect(membersLabel(3)).toBe("3 students");
   });
 
   test("the class is left out when the group has none", () => {
-    expect(groupDetails("parent", { class_level: null, member_count: 2 })).toBe(
-      "2 children",
+    expect(groupDetails({ class_level: null, member_count: 2 })).toBe(
+      "2 students",
     );
-    expect(groupDetails("teacher", { class_level: 9, member_count: 0 })).toBe(
+    expect(groupDetails({ class_level: 9, member_count: 0 })).toBe(
       "Class 9 · 0 students",
     );
   });
