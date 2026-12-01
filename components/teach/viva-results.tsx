@@ -395,7 +395,7 @@ function DoneRow({
 }
 
 /**
- * A student's report for the teacher or parent who set the viva: exactly
+ * A student's report for the teacher who set the viva: exactly
  * what the student was told, and nothing they said.
  */
 export function StudentResultReport() {

@@ -25,7 +25,6 @@ import {
 } from "@/lib/groups/use-groups";
 import type { StudentAssignment } from "@/types/assignments";
 import type { JoinedGroup } from "@/types/groups";
-import { EDUCATOR_LABELS } from "@/types/profile";
 
 const JOINED = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
@@ -36,7 +35,7 @@ const JOINED = new Intl.DateTimeFormat("en-IN", {
 /** "Teacher · Meera Sharma · Class 9": who runs the group, and for which class. */
 function describe(group: JoinedGroup): string {
   return [
-    `${EDUCATOR_LABELS[group.owner_type]} · ${group.owner_name}`,
+    `Teacher · ${group.owner_name}`,
     group.class_level === null ? null : `Class ${group.class_level}`,
   ]
     .filter(Boolean)
@@ -44,7 +43,7 @@ function describe(group: JoinedGroup): string {
 }
 
 /**
- * The groups a student has joined. Joining is how a teacher or parent gets
+ * The groups a student has joined. Joining is how a teacher gets
  * to set them vivas, so the way to join another sits right here too.
  */
 export function StudentGroups() {
@@ -96,8 +95,8 @@ export function StudentGroups() {
         </div>
       ) : groups.length === 0 ? (
         <p className="max-w-md text-muted-foreground">
-          You&apos;re not in any groups yet. Ask your teacher or parent for
-          their group code or link, and the vivas they set will appear here.
+          You&apos;re not in any groups yet. Ask your teacher for their group
+          code or link, and the vivas they set will appear here.
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

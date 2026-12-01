@@ -1,7 +1,7 @@
 import type { Assignment } from "@/types/assignments";
 
 /**
- * Where a set viva stands for its teacher or parent.
+ * Where a set viva stands for its teacher.
  *
  * - Completed: it had a due day, that day has passed, and everyone in the
  *   group has done it. Nothing is left to act on.

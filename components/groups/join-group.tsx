@@ -27,7 +27,6 @@ import {
   joinPath,
 } from "@/lib/auth/routes";
 import { useInvitePreview, useJoinGroup } from "@/lib/groups/use-groups";
-import { EDUCATOR_LABELS } from "@/types/profile";
 
 /**
  * Where an invite link lands a student. It shows who is inviting them and
@@ -118,7 +117,7 @@ export function JoinCodeDialog({
             Enter your group code
           </DialogTitle>
           <DialogDescription className="text-base">
-            Your teacher or parent will have shared it with you.
+            Your teacher will have shared it with you.
           </DialogDescription>
         </div>
         {open ? <CodeForm onDone={() => onOpenChange(false)} /> : null}
@@ -138,7 +137,7 @@ function EnterCode({ initialError }: { initialError?: string }) {
           Enter your group code
         </h1>
         <p className="text-muted-foreground">
-          Your teacher or parent will have shared it with you.
+          Your teacher will have shared it with you.
         </p>
       </div>
       <CodeForm initialError={initialError} />
@@ -208,7 +207,7 @@ function Invite({ code }: { code: string }) {
         // Joined from another tab or device since this page opened.
         toast.info(`You're already part of ${group.name}`);
       } else {
-        track("group_joined", { owner_type: group.owner_type });
+        track("group_joined");
         toast.success(`You're in ${group.name}`);
       }
       router.replace(HOME_PATH);
@@ -227,7 +226,7 @@ function Invite({ code }: { code: string }) {
   }
 
   const details = [
-    `${EDUCATOR_LABELS[invite.owner_type]} · ${inviter}`,
+    `Teacher · ${inviter}`,
     invite.class_level === null ? null : `Class ${invite.class_level}`,
   ]
     .filter(Boolean)

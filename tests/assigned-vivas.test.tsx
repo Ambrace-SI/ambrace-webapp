@@ -128,7 +128,6 @@ const WAITING: StudentAssignment = {
   group_id: "g1",
   group_name: "Class 9-A",
   owner_name: "Meera Sharma",
-  owner_type: "teacher",
   title: "Motion",
   subject_name: "Science",
   curriculum_selection: MOTION,

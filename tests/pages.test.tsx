@@ -211,7 +211,7 @@ describe("signed-in addresses", () => {
   });
 });
 
-describe("the teacher's and parent's side", () => {
+describe("the teacher's side", () => {
   test("needs an educator's profile and has its own panel", async () => {
     const { default: TeachLayout } = await import("@/app/(teach)/layout");
 

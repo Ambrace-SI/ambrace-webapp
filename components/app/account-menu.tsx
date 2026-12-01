@@ -25,7 +25,7 @@ import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
 import { leaveAmbrace } from "@/lib/app/sign-out";
 import { useMe } from "@/lib/hooks/use-me";
 import { settingsWindow } from "@/lib/settings/settings-window";
-import { BOARD_LABELS, EDUCATOR_LABELS, isEducator } from "@/types/profile";
+import { ACCOUNT_TYPE_LABELS, BOARD_LABELS, isEducator } from "@/types/profile";
 
 /**
  * Who is signed in, at the foot of the side panel, with the way to their
@@ -44,7 +44,7 @@ export function AccountMenu() {
   const details = profile
     ? [
         isEducator(profile.account_type)
-          ? EDUCATOR_LABELS[profile.account_type]
+          ? ACCOUNT_TYPE_LABELS[profile.account_type]
           : `Class ${profile.class_level}`,
         profile.board ? BOARD_LABELS[profile.board] : null,
       ]

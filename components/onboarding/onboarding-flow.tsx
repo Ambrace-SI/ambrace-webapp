@@ -4,7 +4,6 @@ import { fetchUserAttributes } from "aws-amplify/auth";
 import {
   ArrowLeftIcon,
   BookOpenIcon,
-  HeartHandshakeIcon,
   PresentationIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -65,9 +64,7 @@ type Who = {
 };
 
 /**
- * Teachers and parents get the same tools; the choice only changes how the
- * app speaks to them. It decides which side of the app they see, so it is
- * asked first.
+ * It decides which side of the app they see, so it is asked first.
  */
 const WHO: Who[] = [
   {
@@ -81,12 +78,6 @@ const WHO: Who[] = [
     title: "I'm a teacher",
     description: "Set vivas for your class and read their reports.",
     icon: PresentationIcon,
-  },
-  {
-    accountType: "parent",
-    title: "I'm a parent",
-    description: "Set vivas for your child and follow their progress.",
-    icon: HeartHandshakeIcon,
   },
 ];
 

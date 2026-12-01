@@ -16,8 +16,6 @@ import { track } from "@/lib/analytics/events";
 import { httpStatus } from "@/lib/api/errors";
 import { GROUP_ID_PARAM, TEACH_PATH, teachGroupPath } from "@/lib/auth/routes";
 import { useCreateAssignment, useGroup } from "@/lib/groups/use-groups";
-import { membersNoun, educatorTypeOf } from "@/lib/groups/wording";
-import { useMe } from "@/lib/hooks/use-me";
 import { useVivaSetup } from "@/lib/hooks/use-viva-setup";
 import type { GroupDetail } from "@/types/groups";
 import { CLASS_LEVELS } from "@/types/profile";
@@ -37,8 +35,8 @@ function today(): string {
 /**
  * Setting a viva uses the same subject, chapter and topic picker a student
  * uses, so the teacher chooses exactly what the student will be asked about.
- * A group with one class is fixed to it; a mixed group (often a parent's)
- * asks for the class first.
+ * A group with one class is fixed to it; a group without one (made before
+ * a class was required) asks for the class first.
  */
 export function AssignViva() {
   const groupId = useSearchParams().get(GROUP_ID_PARAM);
@@ -130,12 +128,10 @@ function AssignForm({
   classLevel: number;
 }) {
   const router = useRouter();
-  const { data: me } = useMe();
   const setup = useVivaSetup(classLevel);
   const create = useCreateAssignment(group.group_id);
   const [dueOn, setDueOn] = useState("");
   const [failed, setFailed] = useState<string>();
-  const noun = membersNoun(educatorTypeOf(me?.profile));
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -178,7 +174,7 @@ function AssignForm({
           min={today()}
           value={dueOn}
           onChange={(event) => setDueOn(event.target.value)}
-          hint={`Shown to your ${noun}. Leave it empty for no deadline.`}
+          hint="Shown to your students. Leave it empty for no deadline."
           optional
         />
       </div>

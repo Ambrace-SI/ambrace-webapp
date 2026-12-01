@@ -6,7 +6,7 @@ import { NewGroupDialog } from "@/components/teach/group-name-dialog";
 import { TeachSidebar } from "@/components/teach/teach-sidebar";
 import { TEACH_PATH } from "@/lib/auth/routes";
 
-/** The teacher's and parent's side: the same frame, their own panel. */
+/** The teacher's side: the same frame, their own panel. */
 export default function TeachLayout({ children }: { children: ReactNode }) {
   return (
     <SessionGate needs="profile" audience="educator">

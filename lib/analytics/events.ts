@@ -14,7 +14,7 @@
  * student is lives on their PostHog person (`identity.ts`), not on events.
  */
 
-import type { AccountType, EducatorType } from "@/types/profile";
+import type { AccountType } from "@/types/profile";
 
 import { captureEvent, readAnalyticsSettings } from "./posthog";
 
@@ -35,7 +35,7 @@ export type ProductEvents = {
   /** The required part of the profile was saved for the first time. */
   onboarding_completed: {
     account_type: AccountType;
-    /** A student's class; null for teachers and parents. */
+    /** A student's class; null for teachers. */
     class_level: number | null;
   };
   /** The optional part was saved too, rather than skipped. */
@@ -102,7 +102,7 @@ export type ProductEvents = {
   /** The student closed the questions; `at` is the one they were on. */
   viva_feedback_dismissed: VivaSessionProperties & { at: FeedbackSubject };
 
-  /** A teacher or parent created a group. Never its name or its code. */
+  /** A teacher created a group. Never its name or its code. */
   group_created: { class_level: number | null };
   /** The owner replaced the code; the old link stopped working. */
   group_code_replaced: Record<string, never>;
@@ -129,7 +129,7 @@ export type ProductEvents = {
   /** A student opened an invite link; `found` is false for a dead code. */
   group_invite_opened: { found: boolean };
   /** A student joined: they agreed to share results with the group's owner. */
-  group_joined: { owner_type: EducatorType };
+  group_joined: Record<string, never>;
 };
 
 /** What a feedback question is about: the viva, or the report written on it. */

@@ -1,7 +1,6 @@
 /** Mirrors the backend's set-viva contract (ambrace-backend/app/schemas/assignment.py). */
 
 import type { CurriculumSelection } from "@/lib/curriculum/types";
-import type { EducatorType } from "@/types/profile";
 import type { StageCounts, VivaFeedback } from "@/types/viva";
 
 /** A viva set for a group, as its owner sees it. */
@@ -27,7 +26,6 @@ export type StudentAssignment = {
   group_id: string;
   group_name: string;
   owner_name: string;
-  owner_type: EducatorType;
   title: string;
   subject_name: string;
   curriculum_selection: CurriculumSelection;

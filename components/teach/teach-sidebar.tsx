@@ -31,7 +31,7 @@ import { useOwnedGroups } from "@/lib/groups/use-groups";
 import { newGroupDialog } from "@/lib/groups/new-group-dialog";
 
 /**
- * The teacher's or parent's side panel: their groups, one tap apart, and the
+ * The teacher's side panel: their groups, one tap apart, and the
  * way to make another. Same frame as the student's panel, so the app feels
  * like one product whichever side of it you are on.
  */

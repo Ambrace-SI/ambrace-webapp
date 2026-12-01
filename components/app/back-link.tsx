@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 /**
  * The way back to the page above, at the top of a page.
  *
- * A frosted pill with an arrow, not a line of text: many teachers and parents
+ * A frosted pill with an arrow, not a line of text: many teachers
  * are new to apps, and it has to look like something you press. The arrow
  * side is padded less than the label side, because a glyph reads as further
  * in than words do.

@@ -71,9 +71,7 @@ export function AssignedPanel({
           <h2 id={headingId} className="font-medium">
             Viva for you
           </h2>
-          <p className="text-muted-foreground">
-            {waiting} from your teacher or parent.
-          </p>
+          <p className="text-muted-foreground">{waiting} from your teacher.</p>
         </div>
         <ul className="flex flex-col gap-1">
           {pending.map((assignment) => (

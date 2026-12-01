@@ -129,7 +129,7 @@ describe("what is sent to the API", () => {
   });
 });
 
-describe("a teacher's or parent's profile", () => {
+describe("a teacher's profile", () => {
   const educator = (changes: Partial<ProfileDraft> = {}) =>
     draft({ accountType: "teacher", classLevel: null, ...changes });
 
@@ -138,18 +138,13 @@ describe("a teacher's or parent's profile", () => {
     expect(validateRequired(educator({ name: "" })).name).toBeDefined();
   });
 
-  test.each(["teacher", "parent"] as const)(
-    "a %s is sent with their type and without a class",
-    (accountType) => {
-      expect(
-        toProfileUpdate(educator({ accountType }), { includeOptional: false }),
-      ).toEqual({
-        name: "Asha Rao",
-        phone_number: "+919876543210",
-        account_type: accountType,
-      });
-    },
-  );
+  test("a teacher is sent with their type and without a class", () => {
+    expect(toProfileUpdate(educator(), { includeOptional: false })).toEqual({
+      name: "Asha Rao",
+      phone_number: "+919876543210",
+      account_type: "teacher",
+    });
+  });
 });
 
 describe("the name offered from the sign-in account", () => {
@@ -299,7 +294,7 @@ describe("the WhatsApp number", () => {
     );
     expect(
       validateRequired(
-        draft({ accountType: "parent", classLevel: null, phoneNumber: "123" }),
+        draft({ accountType: "teacher", classLevel: null, phoneNumber: "123" }),
       ).phoneNumber,
     ).toBe("Enter a valid mobile number.");
   });
