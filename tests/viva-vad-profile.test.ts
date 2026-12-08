@@ -8,7 +8,7 @@ test("start response carries backend VAD profile to diagnostics without client p
   useVivaStore.getState().setSessionData({
     viva_session_id: "test-session",
     ephemeral_token: "test-token",
-    google_model: "gemini-3.8-live",
+    google_model: "gemini-4-live",
     session_duration_minutes: 5,
     voice_name: "Kore",
     vad_profile: "balanced-v1",

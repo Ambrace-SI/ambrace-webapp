@@ -663,7 +663,7 @@ test("production startup analytics record send outcome, received audio and rende
     // PostHog's code is fetched on demand; wait for it so events are sent at once.
     await loadPostHog();
     const telemetry = new VoiceTelemetry();
-    telemetry.onSessionInitStart("gemini-3.8-live", "balanced-v1");
+    telemetry.onSessionInitStart("gemini-4-live", "balanced-v1");
     const firstId = telemetry.getSnapshot().telemetrySessionId;
     now = 120;
     telemetry.onAutomaticKickoff(true);
@@ -681,14 +681,14 @@ test("production startup analytics record send outcome, received audio and rende
     assert.deepEqual(captured, [
       {
         telemetry_session_id: firstId,
-        model_name: "gemini-3.8-live",
+        model_name: "gemini-4-live",
         vad_profile: "balanced-v1",
         startup_stage: "kickoff",
         kickoff_send_accepted: true,
       },
       {
         telemetry_session_id: firstId,
-        model_name: "gemini-3.8-live",
+        model_name: "gemini-4-live",
         vad_profile: "balanced-v1",
         startup_stage: "first_audio",
         kickoff_send_accepted: true,
@@ -696,7 +696,7 @@ test("production startup analytics record send outcome, received audio and rende
       },
       {
         telemetry_session_id: firstId,
-        model_name: "gemini-3.8-live",
+        model_name: "gemini-4-live",
         vad_profile: "balanced-v1",
         startup_stage: "first_playback",
         kickoff_send_accepted: true,
