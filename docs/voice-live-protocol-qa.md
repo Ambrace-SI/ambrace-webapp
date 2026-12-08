@@ -1,6 +1,6 @@
 # VEENOE-24 Live protocol and transcript QA
 
-The browser uses `@google/genai` 2.24.0 with `gemini-3.8-live` on `v1beta`. The backend token remains authoritative for AUDIO, VAD, voice, transcription, and session resumption. Fixtures in `gemini-protocol-transcripts.test.ts` are synthetic SDK-shaped messages, not recorded traffic.
+The browser uses `@google/genai` 2.24.0 with `gemini-4-live` on `v1beta`. The backend token remains authoritative for AUDIO, VAD, voice, transcription, and session resumption. Fixtures in `gemini-protocol-transcripts.test.ts` are synthetic SDK-shaped messages, not recorded traffic.
 
 ## Event mapping and ownership
 
