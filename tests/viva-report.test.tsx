@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ReportOutline, VivaReport } from "@/components/report/viva-report";
 import { APIError } from "@/lib/api/axios";
-import { MAX_ATTEMPTS } from "@/lib/hooks/use-viva-result";
 import type { VivaFeedback, VivaSession } from "@/types/viva";
 import { privateContentLeaks } from "./helpers/private-content";
 
@@ -262,9 +261,9 @@ describe("feedback that is not written yet", () => {
     renderReport();
 
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
-      "Reading back through your viva",
+      "Finding what clicked and what's next",
     );
-    expect(screen.getByText("Preparing your feedback")).toBeTruthy();
+    expect(screen.getByText("Rewinding your viva")).toBeTruthy();
     expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("true");
     expect(requestFeedback).toHaveBeenCalledWith("session-1");
   });
@@ -295,29 +294,26 @@ describe("feedback that is not written yet", () => {
     expect(requestFeedback).toHaveBeenCalledTimes(1);
   });
 
-  test("after every attempt fails, says nothing is lost and can try again", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  test("a failed attempt says at once that nothing is lost, and can try again", async () => {
     getVivaSession.mockResolvedValue(WAITING);
     requestFeedback.mockRejectedValue(new APIError("Unavailable", 503));
     renderReport();
 
-    await screen.findByText("Preparing your feedback");
-    await vi.advanceTimersByTimeAsync(120_000);
     expect(
       await screen.findByRole("heading", {
         name: "We couldn't prepare your feedback yet",
       }),
     ).toBeTruthy();
-    expect(requestFeedback).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+    expect(requestFeedback).toHaveBeenCalledTimes(1);
     expect(analytics.track).toHaveBeenCalledWith("feedback_failed", {
       viva_session_id: "session-1",
-      attempts: MAX_ATTEMPTS,
+      attempts: 1,
     });
 
     requestFeedback.mockReset();
     requestFeedback.mockResolvedValue({ status: "ready", feedback: FEEDBACK });
     await userEvent
-      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .setup()
       .click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText(FEEDBACK.next_goal)).toBeTruthy();
