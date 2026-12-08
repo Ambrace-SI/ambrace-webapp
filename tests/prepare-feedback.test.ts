@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import { APIError } from "@/lib/api/axios";
 import {
-  MAX_ATTEMPTS,
+  MAX_REQUESTS,
   PENDING_WAIT_MS,
   prepareFeedback,
 } from "@/lib/hooks/use-viva-result";
@@ -55,18 +55,17 @@ describe("preparing a viva's feedback", () => {
     expect(waits).toEqual([PENDING_WAIT_MS, PENDING_WAIT_MS]);
   });
 
-  test("a failed attempt (503) or no answer is retried with a growing wait", async () => {
-    const { request, sleep, waits } = harness([
-      new APIError("Unavailable", 503),
-      new APIError("Network Error"),
-      READY,
-    ]);
+  test.each([
+    ["a 503 (the server already retried)", new APIError("Unavailable", 503)],
+    ["no answer at all", new APIError("Network Error")],
+  ])("%s fails at once, with no retry behind the spinner", async (_, error) => {
+    const { request, sleep } = harness([error, READY]);
 
     const result = await prepareFeedback("session-1", { request, sleep });
 
-    expect(result.outcome).toBe("ready");
-    expect(request).toHaveBeenCalledTimes(3);
-    expect(waits).toEqual([2000, 4000]);
+    expect(result).toEqual({ outcome: "failed", attempts: 1 });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 
   test("409 means there is nothing to write from: stop at once", async () => {
@@ -79,18 +78,18 @@ describe("preparing a viva's feedback", () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
-  test("gives up after the last attempt, without waiting after it", async () => {
+  test("stops asking once the other writer's lease must have ended", async () => {
     const { request, sleep, waits } = harness(
-      Array.from({ length: MAX_ATTEMPTS }, () => new APIError("Down", 503)),
+      Array.from({ length: MAX_REQUESTS }, () => PENDING),
     );
 
     const result = await prepareFeedback("session-1", { request, sleep });
 
-    expect(result).toEqual({ outcome: "failed", attempts: MAX_ATTEMPTS });
-    expect(request).toHaveBeenCalledTimes(MAX_ATTEMPTS);
-    expect(waits).toHaveLength(MAX_ATTEMPTS - 1);
-    // The wait grows but is capped.
-    expect(Math.max(...waits)).toBeLessThanOrEqual(8000);
+    expect(result).toEqual({ outcome: "failed", attempts: MAX_REQUESTS });
+    expect(request).toHaveBeenCalledTimes(MAX_REQUESTS);
+    // No wait after the last ask; together the waits outlast the 40 s lease.
+    expect(waits).toHaveLength(MAX_REQUESTS - 1);
+    expect(waits.reduce((a, b) => a + b, 0)).toBeGreaterThan(40_000);
   });
 
   test("stops when cancelled, between attempts", async () => {
