@@ -7,8 +7,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Orbit } from "@/components/brand/orbit";
 import { Button } from "@/components/ui/button";
 import { forgetStudent, identifyStudent } from "@/lib/analytics/identity";
-import { isSignedOutError } from "@/lib/api/errors";
+import { isAccountDeletedError, isSignedOutError } from "@/lib/api/errors";
 import { configureAuth, getAccessToken } from "@/lib/auth/client";
+import { rememberSignInNotice } from "@/lib/auth/handoff";
 import { homePathFor, onboardingUrlFor, signInUrlFor } from "@/lib/auth/routes";
 import { useMe } from "@/lib/hooks/use-me";
 import { useSignInAccount } from "@/lib/hooks/use-sign-in-account";
@@ -56,6 +57,8 @@ export function SessionGate({
 
   // The backend no longer accepts a session this device still holds.
   const refused = error ? isSignedOutError(error) : false;
+  // Deleted on another device, or here just before the page was closed.
+  const deleted = error ? isAccountDeletedError(error) : false;
   const signedOut = noSession || refused;
   const notOnboarded =
     needs === "profile" && me !== undefined && !me.onboarding_complete;
@@ -85,12 +88,13 @@ export function SessionGate({
       window.location.replace(signInUrlFor(pathname, search));
     // With no session there is nothing to clear.
     if (noSession) return toSignIn();
+    if (deleted) rememberSignInNotice("account-deleted");
     forgetStudent();
     configureAuth();
     void signOut()
       .catch(() => undefined)
       .finally(toSignIn);
-  }, [signedOut, noSession]);
+  }, [signedOut, noSession, deleted]);
 
   // Every signed-in screen is inside this gate, so this is the one place the
   // student's events are tied to their account. Runs again when the profile

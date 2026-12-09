@@ -304,6 +304,22 @@ describe("what analytics is told on signing out", () => {
     expect(analytics.order).toEqual(["signed_out", "forget", "ended"]);
   });
 
+  test("a deleted account is counted as deleted, not as signed out", async () => {
+    const { leaveAmbrace } = await import("@/lib/app/sign-out");
+
+    await leaveAmbrace({ event: "account_deleted" });
+
+    expect(analytics.order).toEqual(["account_deleted", "forget", "ended"]);
+  });
+
+  test("leaving that was not the student's choice is not counted, but still forgotten", async () => {
+    const { leaveAmbrace } = await import("@/lib/app/sign-out");
+
+    await leaveAmbrace({ event: null });
+
+    expect(analytics.order).toEqual(["forget", "ended"]);
+  });
+
   test("the device forgets the student even when ending the session fails", async () => {
     signOut.mockRejectedValue(new Error("offline"));
     const { leaveAmbrace } = await import("@/lib/app/sign-out");

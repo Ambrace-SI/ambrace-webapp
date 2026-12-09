@@ -56,11 +56,11 @@ const NEW_STUDENT: Me = {
   profile: null,
 };
 
-function failure(status: number) {
+function failure(status: number, data: unknown = {}) {
   return new AxiosError("failed", undefined, undefined, undefined, {
     status,
     statusText: "",
-    data: {},
+    data,
     headers: {},
     config: { headers: new AxiosHeaders() },
   });
@@ -97,6 +97,7 @@ beforeEach(() => {
   signOut.mockReset();
   signOut.mockResolvedValue(undefined);
   replaceLocation.mockReset();
+  window.sessionStorage.clear();
   visit("/");
 });
 afterEach(() => {
@@ -151,6 +152,29 @@ test("a session the backend no longer accepts is cleared and sent to sign-in", a
   await waitFor(() => expect(replaceLocation).toHaveBeenCalledWith("/sign-in"));
   expect(signOut).toHaveBeenCalled();
   expect(screen.queryByText("The page")).toBeNull();
+});
+
+test("an account deleted elsewhere goes to sign-in once, which says it was deleted", async () => {
+  getMe.mockRejectedValue(
+    failure(401, { detail: { code: "ACCOUNT_DELETED" } }),
+  );
+
+  renderGate("profile");
+
+  await waitFor(() => expect(replaceLocation).toHaveBeenCalledTimes(1));
+  expect(signOut).toHaveBeenCalledTimes(1);
+  expect(window.sessionStorage.getItem("ambrace.auth.notice")).toBe(
+    "account-deleted",
+  );
+});
+
+test("an ordinary ended session leaves no note", async () => {
+  getMe.mockRejectedValue(failure(401));
+
+  renderGate("profile");
+
+  await waitFor(() => expect(replaceLocation).toHaveBeenCalled());
+  expect(window.sessionStorage.getItem("ambrace.auth.notice")).toBeNull();
 });
 
 test("an outage offers a retry and reassures the student, without signing them out", async () => {

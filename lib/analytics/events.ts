@@ -31,6 +31,8 @@ export type ProductEvents = {
   /** `reason` is the sign-in service's error name, never its message. */
   sign_in_failed: { method: SignInMethod; reason: string };
   signed_out: Record<string, never>;
+  /** The student deleted their account. Sent once, before the device forgets them. */
+  account_deleted: Record<string, never>;
 
   /** The required part of the profile was saved for the first time. */
   onboarding_completed: {

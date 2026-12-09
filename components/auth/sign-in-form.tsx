@@ -3,7 +3,7 @@
 import { signIn, signInWithRedirect } from "aws-amplify/auth";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 
 import { AuthHeading } from "@/components/auth/auth-shell";
 import { GoogleButton, OrDivider } from "@/components/auth/google-button";
@@ -16,7 +16,13 @@ import {
 import { track } from "@/lib/analytics/events";
 import { configureAuth } from "@/lib/auth/client";
 import { authErrorName, describeAuthError } from "@/lib/auth/errors";
-import { rememberPendingEmail, rememberReturnPath } from "@/lib/auth/handoff";
+import {
+  rememberPendingEmail,
+  rememberReturnPath,
+  clearSignInNotice,
+  readSignInNotice,
+  type SignInNotice,
+} from "@/lib/auth/handoff";
 import { looksLikeEmail } from "@/lib/auth/password";
 import {
   RESET_PASSWORD_PATH,
@@ -25,6 +31,17 @@ import {
 } from "@/lib/auth/routes";
 
 type Pending = "google" | "email" | null;
+
+const NOTICES: Record<
+  SignInNotice,
+  { tone: "success" | "info"; text: string }
+> = {
+  "account-deleted": { tone: "success", text: "Your account was deleted." },
+  "session-ended": {
+    tone: "info",
+    text: "Your session ended before your account could be deleted. Sign in again, then delete it from Settings, Account.",
+  },
+};
 
 export function SignInForm() {
   const router = useRouter();
@@ -36,6 +53,10 @@ export function SignInForm() {
   const [passwordError, setPasswordError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const [pending, setPending] = useState<Pending>(null);
+  // The sign-in form is drawn in the browser only (it reads the address), so
+  // the note can be read while drawing.
+  const [notice] = useState(readSignInNotice);
+  useEffect(clearSignInNotice, []);
 
   /** A full page load, so nothing remembered from the sign-in screen survives. */
   function enterApp() {
@@ -110,6 +131,15 @@ export function SignInForm() {
         title="Welcome back"
         description="Sign in to carry on practising."
       />
+
+      {/* Always there, so screen readers announce the note when it appears. */}
+      <div aria-live="polite" className="not-empty:mb-5">
+        {notice ? (
+          <FormMessage tone={NOTICES[notice].tone}>
+            {NOTICES[notice].text}
+          </FormMessage>
+        ) : null}
+      </div>
 
       <GoogleButton
         onClick={continueWithGoogle}
