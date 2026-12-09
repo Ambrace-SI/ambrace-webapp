@@ -43,6 +43,19 @@ vi.mock("@/lib/app/sign-out", () => ({ leaveAmbrace }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast }));
 
+const deletion = vi.hoisted(() => {
+  class AccountDeletionFailed extends Error {
+    constructor(readonly problem: string) {
+      super(problem);
+    }
+  }
+  return { deleteAccount: vi.fn(), AccountDeletionFailed };
+});
+vi.mock("@/lib/account/delete-account", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/account/delete-account")>()),
+  ...deletion,
+}));
+
 const ME: Me = {
   user_id: "user-1",
   onboarding_complete: true,
@@ -138,6 +151,8 @@ beforeEach(() => {
   account.changePassword.mockResolvedValue(undefined);
   leaveAmbrace.mockReset();
   toast.mockReset();
+  deletion.deleteAccount.mockReset();
+  deletion.deleteAccount.mockReturnValue(new Promise(() => undefined));
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -803,6 +818,159 @@ describe("Account", () => {
     expect(leaveAmbrace).toHaveBeenCalledTimes(1);
     const working = screen.getByRole("button", { name: "Signing out" });
     expect((working as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("deleting the account", () => {
+  const field = () => screen.getByLabelText("Type DELETE to confirm");
+  const confirm = () => press("Delete my account");
+
+  async function openRow(me: Me = ME) {
+    renderSettings("account", me);
+    await user().click(
+      await screen.findByRole("button", { name: "Delete account" }),
+    );
+  }
+
+  test("comes last, in its own group, as a red action", async () => {
+    renderSettings("account");
+
+    const groups = screen.getAllByRole("heading", { level: 4 });
+    expect(groups.at(-1)?.textContent).toBe("Delete account");
+    const button = await screen.findByRole("button", {
+      name: "Delete account",
+    });
+    expect(button.getAttribute("data-variant")).toBe("destructive");
+  });
+
+  test("opens in its row, says what goes and that it can't be undone, with the cursor in the field", async () => {
+    await openRow();
+
+    const words = row("Delete account").textContent;
+    expect(words).toMatch(/your profile/);
+    expect(words).toMatch(/your vivas and their reports/);
+    expect(words).toMatch(/your place in any groups you joined/);
+    expect(words).toMatch(/copies of your reports your teachers can see/);
+    expect(words).toMatch(/can't be undone/);
+    expect(words).toMatch(/Google again later/);
+    expect(words).not.toMatch(/for every student in them/);
+    expect(document.activeElement).toBe(field());
+    // The screen reader hears what goes when it lands in the field.
+    const summary = document.getElementById(
+      field().getAttribute("aria-describedby")!.split(" ")[0],
+    );
+    expect(summary?.textContent).toMatch(/can't be undone/);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  test("a teacher is told their groups go for every student", async () => {
+    await openRow({
+      ...ME,
+      profile: { ...ME.profile!, account_type: "teacher" },
+    });
+
+    expect(row("Delete account").textContent).toMatch(
+      /your groups and the vivas you set, for every student in them/,
+    );
+  });
+
+  test("nothing is sent until DELETE is typed", async () => {
+    await openRow();
+
+    await confirm();
+    expect(screen.getByText("Type DELETE to confirm.")).toBeTruthy();
+    await user().type(field(), "delet");
+    await confirm();
+
+    expect(deletion.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  test("typed in any case, with spaces around it, it deletes, and the form says it is working", async () => {
+    await openRow();
+
+    await user().type(field(), " delete ");
+    await confirm();
+
+    expect(deletion.deleteAccount).toHaveBeenCalledTimes(1);
+    const working = screen.getByRole("button", {
+      name: "Deleting your account…",
+    });
+    expect((working as HTMLButtonElement).disabled).toBe(true);
+    expect(working.getAttribute("aria-busy")).toBe("true");
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Keep my account",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect((field() as HTMLInputElement).readOnly).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Deleting your account",
+    );
+  });
+
+  test("Enter pressed twice still sends one request, and Escape does not cancel it", async () => {
+    await openRow();
+
+    await user().type(field(), "DELETE{Enter}{Enter}");
+    await user().keyboard("{Escape}");
+
+    expect(deletion.deleteAccount).toHaveBeenCalledTimes(1);
+    expect(settings()).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Deleting your account…" }),
+    ).toBeTruthy();
+  });
+
+  test.each([
+    ["offline", "Couldn't reach Ambrace. Check your connection and try again."],
+    ["server", "Your account couldn't be deleted just now. Please try again."],
+    ["too-many", "Too many tries. Wait a minute, then try again."],
+  ])(
+    "a %s failure says so, keeps what was typed and offers Try again",
+    async (problem, message) => {
+      deletion.deleteAccount.mockRejectedValueOnce(
+        new deletion.AccountDeletionFailed(problem),
+      );
+      await openRow();
+
+      await user().type(field(), "DELETE");
+      await confirm();
+
+      expect((await screen.findByRole("alert")).textContent).toBe(message);
+      expect((field() as HTMLInputElement).value).toBe("DELETE");
+      deletion.deleteAccount.mockResolvedValueOnce("deleted");
+      await press("Try again");
+      expect(deletion.deleteAccount).toHaveBeenCalledTimes(2);
+      expect(leaveAmbrace).not.toHaveBeenCalled();
+    },
+  );
+
+  test("an unexpected failure is reported as a server one", async () => {
+    deletion.deleteAccount.mockRejectedValueOnce(new Error("boom"));
+    await openRow();
+
+    await user().type(field(), "DELETE");
+    await confirm();
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /couldn't be deleted just now/,
+    );
+  });
+
+  test("Keep my account closes the row and puts the cursor back on its button", async () => {
+    await openRow();
+
+    await press("Keep my account");
+
+    expect(screen.queryByLabelText("Type DELETE to confirm")).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Delete account" }),
+      ),
+    );
+    expect(deletion.deleteAccount).not.toHaveBeenCalled();
   });
 });
 

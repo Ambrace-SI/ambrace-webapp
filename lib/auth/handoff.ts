@@ -11,6 +11,7 @@ import { safeReturnPath } from "./routes";
 
 const RETURN_PATH = "ambrace.auth.return";
 const PENDING_EMAIL = "ambrace.auth.email";
+const SIGN_IN_NOTICE = "ambrace.auth.notice";
 
 function read(key: string): string | null {
   try {
@@ -53,4 +54,29 @@ export function readPendingEmail(): string {
 
 export function clearPendingEmail(): void {
   write(PENDING_EMAIL, null);
+}
+
+/**
+ * Why the sign-in screen is showing, when it is not obvious: the account was
+ * just deleted, or the session ended before it could be. Kept here rather
+ * than in the address because a Google account leaves the site to sign out
+ * and comes back to a fixed address.
+ */
+export type SignInNotice = "account-deleted" | "session-ended";
+
+export function rememberSignInNotice(notice: SignInNotice): void {
+  write(SIGN_IN_NOTICE, notice);
+}
+
+/** Reading does not clear it, so it is safe to call while rendering. */
+export function readSignInNotice(): SignInNotice | null {
+  const notice = read(SIGN_IN_NOTICE);
+  return notice === "account-deleted" || notice === "session-ended"
+    ? notice
+    : null;
+}
+
+/** Shown once: cleared as soon as the sign-in screen has read it. */
+export function clearSignInNotice(): void {
+  write(SIGN_IN_NOTICE, null);
 }

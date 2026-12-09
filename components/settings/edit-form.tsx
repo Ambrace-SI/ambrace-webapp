@@ -26,6 +26,9 @@ export function EditForm({
   pending,
   error,
   saveLabel = "Save",
+  pendingLabel = "Saving…",
+  cancelLabel = "Cancel",
+  destructive = false,
   children,
 }: {
   onSubmit: () => void;
@@ -33,6 +36,10 @@ export function EditForm({
   pending: boolean;
   error?: string;
   saveLabel?: string;
+  pendingLabel?: string;
+  cancelLabel?: string;
+  /** The change cannot be undone: the button says so in red. */
+  destructive?: boolean;
   children: ReactNode;
 }) {
   const form = useRef<HTMLFormElement>(null);
@@ -75,11 +82,12 @@ export function EditForm({
           disabled={pending}
           onClick={onCancel}
         >
-          Cancel
+          {cancelLabel}
         </Button>
         <SubmitButton
           pending={pending}
-          pendingLabel="Saving…"
+          pendingLabel={pendingLabel}
+          variant={destructive ? "destructive" : undefined}
           className="sm:w-auto sm:min-w-28"
         >
           {saveLabel}

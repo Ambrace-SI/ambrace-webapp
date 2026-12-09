@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { SessionGate } from "@/components/app/session-gate";
 import type { Me } from "@/types/profile";
@@ -28,6 +28,13 @@ const getAccessToken = vi.fn();
 vi.mock("@/lib/auth/client", () => ({
   configureAuth: vi.fn(),
   getAccessToken: () => getAccessToken(),
+}));
+
+// Finishing a deletion has its own tests; here only whether the gate asks.
+const deleteAccount = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/account/delete-account", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/account/delete-account")>()),
+  deleteAccount: (options: unknown) => deleteAccount(options),
 }));
 
 const getMe = vi.fn();
@@ -56,11 +63,11 @@ const NEW_STUDENT: Me = {
   profile: null,
 };
 
-function failure(status: number) {
+function failure(status: number, data: unknown = {}) {
   return new AxiosError("failed", undefined, undefined, undefined, {
     status,
     statusText: "",
-    data: {},
+    data,
     headers: {},
     config: { headers: new AxiosHeaders() },
   });
@@ -90,6 +97,7 @@ function visit(pathname: string, search = "") {
 beforeEach(() => {
   router.replace.mockReset();
   getMe.mockReset();
+  deleteAccount.mockReset();
   getAccessToken.mockReset();
   getAccessToken.mockResolvedValue("token");
   getSignInAccount.mockReset();
@@ -97,6 +105,7 @@ beforeEach(() => {
   signOut.mockReset();
   signOut.mockResolvedValue(undefined);
   replaceLocation.mockReset();
+  window.sessionStorage.clear();
   visit("/");
 });
 afterEach(() => {
@@ -151,6 +160,58 @@ test("a session the backend no longer accepts is cleared and sent to sign-in", a
   await waitFor(() => expect(replaceLocation).toHaveBeenCalledWith("/sign-in"));
   expect(signOut).toHaveBeenCalled();
   expect(screen.queryByText("The page")).toBeNull();
+});
+
+describe("an account the server marks deleted", () => {
+  const DELETED = failure(401, { detail: { code: "ACCOUNT_DELETED" } });
+
+  test("is finished with this session's token before anything is cleared", async () => {
+    getMe.mockRejectedValue(DELETED);
+    deleteAccount.mockReturnValue(new Promise(() => undefined));
+
+    renderGate("profile");
+
+    await waitFor(() =>
+      expect(deleteAccount).toHaveBeenCalledWith({ resuming: true }),
+    );
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("One moment");
+    expect(screen.queryByText("The page")).toBeNull();
+    // Signing out and the sign-in note are left to the deletion itself.
+    expect(signOut).not.toHaveBeenCalled();
+    expect(replaceLocation).not.toHaveBeenCalled();
+  });
+
+  test("a deletion stopped part-way stays signed in and can be finished with Try again", async () => {
+    const { AccountDeletionFailed } =
+      await import("@/lib/account/delete-account");
+    getMe.mockRejectedValue(DELETED);
+    deleteAccount
+      .mockRejectedValueOnce(new AccountDeletionFailed("server"))
+      .mockReturnValue(new Promise(() => undefined));
+
+    renderGate("profile");
+
+    await screen.findByText("We couldn't finish deleting your account");
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /couldn't be deleted just now/,
+    );
+    expect(signOut).not.toHaveBeenCalled();
+
+    (await screen.findByRole("button", { name: "Try again" })).click();
+
+    await waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(2));
+    await screen.findByText("One moment");
+  });
+});
+
+test("an ordinary ended session leaves no note", async () => {
+  getMe.mockRejectedValue(failure(401));
+
+  renderGate("profile");
+
+  await waitFor(() => expect(replaceLocation).toHaveBeenCalled());
+  expect(window.sessionStorage.getItem("ambrace.auth.notice")).toBeNull();
 });
 
 test("an outage offers a retry and reassures the student, without signing them out", async () => {

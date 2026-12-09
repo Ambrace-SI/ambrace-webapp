@@ -20,3 +20,15 @@ export function isWorthRetrying(error: unknown): boolean {
 export function isSignedOutError(error: unknown): boolean {
   return httpStatus(error) === 401;
 }
+
+/** True when the account behind the session has been deleted, here or elsewhere. */
+export function isAccountDeletedError(error: unknown): boolean {
+  if (!isAxiosError(error) || error.response?.status !== 401) return false;
+  const detail = (error.response.data as { detail?: unknown } | undefined)
+    ?.detail;
+  return (
+    typeof detail === "object" &&
+    detail !== null &&
+    (detail as { code?: unknown }).code === "ACCOUNT_DELETED"
+  );
+}
