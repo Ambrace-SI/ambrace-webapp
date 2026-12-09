@@ -371,13 +371,14 @@ function Preparing() {
       <div className="flex flex-col gap-3" role="status" aria-live="polite">
         <p className="label-mono flex items-center gap-2 text-muted-foreground">
           <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-          Preparing your feedback
+          Rewinding your viva
         </p>
         <h1 className="text-2xl tracking-tight sm:text-3xl">
-          Reading back through your viva
+          Finding what clicked and what&apos;s next
         </h1>
         <p className="text-muted-foreground">
-          This usually takes 10 to 20 seconds. You can stay on this page.
+          A few seconds, tops. Head out if you want, your report will be in Your
+          vivas.
         </p>
       </div>
       <div className="glass-card h-24 animate-pulse rounded-2xl" />

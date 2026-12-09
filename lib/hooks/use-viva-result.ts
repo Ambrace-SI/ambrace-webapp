@@ -22,27 +22,28 @@ export function useVivaResult(sessionId: string) {
 /**
  * - `idle`: nothing to prepare (written already, or not a concluded viva).
  * - `preparing`: asking the server to write the feedback.
- * - `failed`: every attempt failed; the conversation is saved, so `retry` can.
+ * - `failed`: the server could not write it this time; the conversation is
+ *   saved, so `retry` asks again.
  * - `unavailable`: the viva has no transcript to write from.
  */
 export type FeedbackPreparation =
   "idle" | "preparing" | "failed" | "unavailable";
 
-// About a minute in all: the server allows ~25 s per attempt, and the model
-// provider sometimes fails a call outright, which a short wait fixes.
-export const MAX_ATTEMPTS = 6;
+// "pending" means another request (another tab, say) holds the server's 40 s
+// lease and is writing the feedback: asking every 2 s for 50 s outlasts it.
 export const PENDING_WAIT_MS = 2000;
-const backoff = (attempt: number) => Math.min(2000 * attempt, 8000);
+export const MAX_REQUESTS = 25;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Ask the server for this viva's feedback until it is written.
+ * Ask the server for this viva's feedback, once.
  *
- * The call is safe to repeat: the server writes the feedback once, behind a
- * lease. "pending" means another request is writing it, so wait and ask
- * again; a 503 means that attempt failed, so back off and retry; a 409 means
- * there is nothing to write from.
+ * The server makes one model call and already retries it once, so a failed
+ * answer (503, or none at all) is final for this round: the student sees it
+ * at once, with a button to try again, instead of a spinner while we retry.
+ * Only "pending" is asked again, because then the feedback is being written
+ * and will be ready shortly. A 409 means there is nothing to write from.
  */
 export async function prepareFeedback(
   sessionId: string,
@@ -59,23 +60,20 @@ export async function prepareFeedback(
   const sleep = options.sleep ?? wait;
   const cancelled = options.isCancelled ?? (() => false);
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= MAX_REQUESTS; attempt++) {
     if (cancelled()) return { outcome: "cancelled", attempts: attempt - 1 };
     try {
       const response = await request(sessionId);
       if (response.status === "ready" && response.feedback) {
         return { outcome: "ready", session: { feedback: response.feedback } };
       }
-      await sleep(PENDING_WAIT_MS);
     } catch (error) {
-      if (httpStatus(error) === 409) {
-        return { outcome: "unavailable", attempts: attempt };
-      }
-      // 503 from the server, or no answer at all: worth another try.
-      if (attempt < MAX_ATTEMPTS) await sleep(backoff(attempt));
+      const outcome = httpStatus(error) === 409 ? "unavailable" : "failed";
+      return { outcome, attempts: attempt };
     }
+    if (attempt < MAX_REQUESTS) await sleep(PENDING_WAIT_MS);
   }
-  return { outcome: "failed", attempts: MAX_ATTEMPTS };
+  return { outcome: "failed", attempts: MAX_REQUESTS };
 }
 
 /**
