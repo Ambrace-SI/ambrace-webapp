@@ -69,6 +69,32 @@ describe("when the server deletes the account", () => {
     expect(readSignInNotice()).toBe("account-deleted");
   });
 
+  test("finishing a deletion the server already marked is not counted again", async () => {
+    const { deleteAccount } = await load();
+
+    await expect(deleteAccount({ resuming: true })).resolves.toBe("deleted");
+
+    expect(deleteMe).toHaveBeenCalledTimes(1);
+    expect(leaveAmbrace).toHaveBeenCalledWith({ event: null });
+    expect(readSignInNotice()).toBe("account-deleted");
+  });
+
+  test("finishing while the student's own deletion runs joins it instead of racing it", async () => {
+    let answer: () => void = () => undefined;
+    deleteMe.mockReturnValue(new Promise<void>((done) => (answer = done)));
+    const { deleteAccount } = await load();
+
+    const own = deleteAccount();
+    const finishing = deleteAccount({ resuming: true });
+    answer();
+
+    expect(finishing).toBe(own);
+    await own;
+    expect(deleteMe).toHaveBeenCalledTimes(1);
+    expect(leaveAmbrace).toHaveBeenCalledTimes(1);
+    expect(leaveAmbrace).toHaveBeenCalledWith({ event: "account_deleted" });
+  });
+
   test("the note is written before leaving, so it survives a Google sign-out trip", async () => {
     let noteWhenLeaving: string | null = null;
     leaveAmbrace.mockImplementation(async () => {

@@ -51,7 +51,10 @@ const deletion = vi.hoisted(() => {
   }
   return { deleteAccount: vi.fn(), AccountDeletionFailed };
 });
-vi.mock("@/lib/account/delete-account", () => deletion);
+vi.mock("@/lib/account/delete-account", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/account/delete-account")>()),
+  ...deletion,
+}));
 
 const ME: Me = {
   user_id: "user-1",

@@ -6,10 +6,15 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Orbit } from "@/components/brand/orbit";
 import { Button } from "@/components/ui/button";
+import {
+  AccountDeletionFailed,
+  DELETION_PROBLEM_MESSAGES,
+  deleteAccount,
+  type DeletionProblem,
+} from "@/lib/account/delete-account";
 import { forgetStudent, identifyStudent } from "@/lib/analytics/identity";
 import { isAccountDeletedError, isSignedOutError } from "@/lib/api/errors";
 import { configureAuth, getAccessToken } from "@/lib/auth/client";
-import { rememberSignInNotice } from "@/lib/auth/handoff";
 import { homePathFor, onboardingUrlFor, signInUrlFor } from "@/lib/auth/routes";
 import { useMe } from "@/lib/hooks/use-me";
 import { useSignInAccount } from "@/lib/hooks/use-sign-in-account";
@@ -54,12 +59,17 @@ export function SessionGate({
   const emailSettled = !account.isPending;
 
   const [noSession, setNoSession] = useState(false);
+  // Finishing a deletion the server has already started: what stopped it.
+  const [unfinished, setUnfinished] = useState<DeletionProblem | null>(null);
+  const [finishTry, setFinishTry] = useState(0);
 
   // The backend no longer accepts a session this device still holds.
   const refused = error ? isSignedOutError(error) : false;
-  // Deleted on another device, or here just before the page was closed.
+  // Marked deleted: here (maybe still running), on another device, or here
+  // just before the page was closed, possibly stopped part-way.
   const deleted = error ? isAccountDeletedError(error) : false;
-  const signedOut = noSession || refused;
+  // A deleted account is not simply signed out: it is finished first.
+  const signedOut = noSession || (refused && !deleted);
   const notOnboarded =
     needs === "profile" && me !== undefined && !me.onboarding_complete;
   const ownKind = me?.profile ? sideOf(me.profile.account_type) : undefined;
@@ -88,13 +98,26 @@ export function SessionGate({
       window.location.replace(signInUrlFor(pathname, search));
     // With no session there is nothing to clear.
     if (noSession) return toSignIn();
-    if (deleted) rememberSignInNotice("account-deleted");
     forgetStudent();
     configureAuth();
     void signOut()
       .catch(() => undefined)
       .finally(toSignIn);
-  }, [signedOut, noSession, deleted]);
+  }, [signedOut, noSession]);
+
+  // Only this device's token can finish the deletion, so it is used for that
+  // before it is thrown away: DELETE /me picks up where the server stopped.
+  // A deletion already running here is joined, not raced. Success signs out
+  // and sign-in says the account was deleted; a failure keeps the session and
+  // offers Try again, and the next visit would try again by itself.
+  useEffect(() => {
+    if (!deleted) return;
+    void deleteAccount({ resuming: true }).catch((failure: unknown) =>
+      setUnfinished(
+        failure instanceof AccountDeletionFailed ? failure.problem : "server",
+      ),
+    );
+  }, [deleted, finishTry]);
 
   // Every signed-in screen is inside this gate, so this is the one place the
   // student's events are tied to their account. Runs again when the profile
@@ -112,7 +135,29 @@ export function SessionGate({
     }
   }, [notOnboarded, wrongSide, ownKind, router]);
 
-  if (signedOut || misplaced) {
+  if (deleted && unfinished) {
+    return (
+      <StatusScreen>
+        <h1 className="text-2xl font-light">
+          We couldn&apos;t finish deleting your account
+        </h1>
+        <p className="max-w-sm text-muted-foreground" role="alert">
+          {DELETION_PROBLEM_MESSAGES[unfinished]}
+        </p>
+        <Button
+          size="touch"
+          onClick={() => {
+            setUnfinished(null);
+            setFinishTry((count) => count + 1);
+          }}
+        >
+          Try again
+        </Button>
+      </StatusScreen>
+    );
+  }
+
+  if (signedOut || misplaced || deleted) {
     return (
       <StatusScreen>
         <Orbit className="w-16" />

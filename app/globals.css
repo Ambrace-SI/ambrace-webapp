@@ -143,7 +143,8 @@
   --ember-foreground: #0b0b10; /* never white on Ember: 2.8:1 fails, Ink is 6.9:1 */
   --ember-text: #c43d1c; /* coral text on Paper must use this, not Ember */
 
-  --destructive: #e5484d;
+  /* Red words on Paper and light glass: 4.8:1 or more (#e5484d was 3.5:1). */
+  --destructive: #c4262b;
   --success: #3db37a;
   --warning: #f2b544;
   --info: #6c7cff;
@@ -213,7 +214,8 @@
   --ember-foreground: #0b0b10;
   --ember-text: #ff6b4a; /* Ember itself is readable on Ink */
 
-  --destructive: #e5484d;
+  /* Red words on Ink and dark glass: 5.4:1 or more (#e5484d was 3.5:1). */
+  --destructive: #ff7b77;
   --success: #3db37a;
   --warning: #f2b544;
   --info: #6c7cff;

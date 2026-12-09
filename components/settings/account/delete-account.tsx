@@ -7,18 +7,13 @@ import { RowButton, SettingRow } from "@/components/settings/setting-rows";
 import { EditForm } from "@/components/settings/edit-form";
 import {
   AccountDeletionFailed,
+  DELETION_PROBLEM_MESSAGES,
   deleteAccount,
   type DeletionProblem,
 } from "@/lib/account/delete-account";
 
 /** What the student types to confirm. Read the same way on the phone app. */
 export const CONFIRM_WORD = "DELETE";
-
-const PROBLEMS: Record<DeletionProblem, string> = {
-  offline: "Couldn't reach Ambrace. Check your connection and try again.",
-  "too-many": "Too many tries. Wait a minute, then try again.",
-  server: "Your account couldn't be deleted just now. Please try again.",
-};
 
 /**
  * The way out for good, at the end of Account.
@@ -120,7 +115,7 @@ function DeleteAccountForm({
       onSubmit={() => void submit()}
       onCancel={onCancel}
       pending={pending}
-      error={problem ? PROBLEMS[problem] : undefined}
+      error={problem ? DELETION_PROBLEM_MESSAGES[problem] : undefined}
       saveLabel={problem ? "Try again" : "Delete my account"}
       pendingLabel="Deleting your account…"
       cancelLabel="Keep my account"
