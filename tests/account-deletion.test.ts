@@ -69,6 +69,15 @@ describe("when the server deletes the account", () => {
     expect(readSignInNotice()).toBe("account-deleted");
   });
 
+  test("a later deletion, by the next account in the same page, is sent again", async () => {
+    const { deleteAccount } = await load();
+
+    await expect(deleteAccount()).resolves.toBe("deleted");
+    await expect(deleteAccount()).resolves.toBe("deleted");
+
+    expect(deleteMe).toHaveBeenCalledTimes(2);
+  });
+
   test("finishing a deletion the server already marked is not counted again", async () => {
     const { deleteAccount } = await load();
 

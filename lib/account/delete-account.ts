@@ -47,9 +47,10 @@ let running: Promise<DeletionOutcome> | null = null;
 export function deleteAccount({
   resuming = false,
 }: { resuming?: boolean } = {}): Promise<DeletionOutcome> {
-  running ??= run(resuming).catch((error: unknown) => {
+  // Forgotten once it ends, however it ends. Leaving reloads the page today,
+  // but nothing should depend on that to let the next account delete itself.
+  running ??= run(resuming).finally(() => {
     running = null;
-    throw error;
   });
   return running;
 }
