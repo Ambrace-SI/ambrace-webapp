@@ -1,12 +1,26 @@
 # Ambrace web app
 
-The student-facing app: sign in, practise a viva out loud with an AI examiner,
-and read the report. Nothing is public; every page sits behind sign-in.
+The Ambrace app. Students sign in, practise a viva out loud with an AI
+examiner, and read their feedback. Teachers run groups, set vivas and read
+their students' reports. Nothing is public; every page sits behind sign-in.
+
+| Area       | Pages                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| Sign-in    | `/sign-in`, `/sign-up`, `/reset-password`, `/auth/callback`                                          |
+| Onboarding | `/onboarding` (name, phone number, account type, class)                                              |
+| Student    | `/` (home), `/viva` (live viva), `/v?id=` (feedback report), `/groups`, `/groups/group?id=`, `/join` |
+| Teacher    | `/teach`, `/teach/group`, `/teach/assign`, `/teach/viva`, `/teach/report`                            |
+
+Accounts are `student` or `teacher`. Feedback has no score: each concept is
+at a stage (starting, building, secure, extending), written from the transcript
+by the backend after the viva ends.
 
 ## Stack
 
 Next.js 16.4 (App Router), React 19.3, TypeScript, Tailwind CSS v4, shadcn/ui
-(Radix base). The backend is `ambrace-backend`.
+(Radix base) and Watermelon UI, Zustand, Sonner, PostHog. Sign-in is Amazon
+Cognito through AWS Amplify (`lib/auth/`); the API receives the Cognito access
+token. The backend is `ambrace-backend`.
 
 The app is a static site: `npm run build` writes plain files to `out/`, which
 are stored in S3 and served by CloudFront. There is no Next.js server in dev or
@@ -35,21 +49,30 @@ See "Checks" below for the commands CI runs.
 These files come from the Veenoe prototype and carry the proven audio,
 WebSocket and transcript logic. They were copied unchanged and then formatted
 with Prettier, which changes layout only, never behaviour. Do not rename or
-"tidy" them; change them only for a voice bug, with a test.
+"tidy" them; change them only for a voice bug or a deliberate, tested change.
 
-`tests/frozen-engine.test.ts` compares each engine file with a recorded
-checksum, so an accidental edit fails CI. After an intended, tested voice change
-run `npm run engine:freeze` and commit the new record.
+`tests/frozen-engine.test.ts` compares each of these files with the checksum
+recorded in `tests/frozen-engine.json`, so an accidental edit fails CI. The list
+is in `scripts/freeze-engine.mjs`. After an intended, tested change run
+`npm run engine:freeze` and commit the new record.
 
 - `public/audio-*.js` (the four AudioWorklet files; they must stay at the site root)
-- `lib/gemini/`, `lib/hooks/viva/`, `lib/hooks/useSessionTimer.ts`
-- `lib/store/viva-store.ts`, `lib/telemetry/`, `lib/analytics/posthog.ts`
-- `lib/api/`, `lib/curriculum/`, `types/viva.ts`, `data/curriculum/`
+- `lib/gemini/`, `lib/hooks/viva/`
+- `lib/hooks/useSessionTimer.ts`, `lib/hooks/useVivaSession.ts`
+- `lib/store/viva-store.ts`, `lib/telemetry/voice-telemetry.ts`
 
-`lib/hooks/useVivaSession.ts` differs from Veenoe in two ways: the access token
-comes from `getAuthToken` instead of Clerk, and two lines carry a lint
-suppression where the React refs rule reports a false positive (the reason is
-written next to each one).
+Deliberate changes since Veenoe:
+
+- `lib/hooks/useVivaSession.ts`: the access token comes from `getAuthToken`
+  (Cognito) instead of Clerk, and two lines carry a lint suppression where the
+  React refs rule reports a false positive (the reason is written next to each).
+- AMBRACE-91: `lib/hooks/viva/tool-handlers.ts` and `lib/store/viva-store.ts`
+  no longer receive a report or score from the live examiner. The transcript is
+  sent when the viva ends and the feedback is fetched afterwards
+  (`lib/hooks/use-viva-result.ts`).
+
+Also ported from Veenoe but not checksummed: `lib/api/`, `lib/curriculum/`,
+`lib/analytics/posthog.ts`, `types/viva.ts` and `data/curriculum/`.
 
 ## Checks
 
