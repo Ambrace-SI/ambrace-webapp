@@ -28,13 +28,20 @@ const GIVE_UP_AFTER_MS = 20_000;
  */
 const LINKED_JUST_NOW = "Already found an entry for username";
 const RETRIED_KEY = "ambrace.auth.google-retried";
-/** If the library never reports that it has dealt with the error. */
-const RETRY_ANYWAY_AFTER_MS = 1_500;
+
+function alreadyRetried(): boolean {
+  try {
+    return window.sessionStorage.getItem(RETRIED_KEY) !== null;
+  } catch {
+    // Without storage we could not tell a second retry from the first.
+    return true;
+  }
+}
 
 /** True the first time only, so a retry can never loop. */
 function mayRetryOnce(): boolean {
+  if (alreadyRetried()) return false;
   try {
-    if (window.sessionStorage.getItem(RETRIED_KEY)) return false;
     window.sessionStorage.setItem(RETRIED_KEY, "1");
     return true;
   } catch {
@@ -73,6 +80,9 @@ export function AuthCallback() {
     };
     const signInAgain = () => {
       if (finished) return;
+      // Remembered only now, when the retry really starts: this effect can be
+      // set up, torn down and set up again before that.
+      if (!mayRetryOnce()) return fail();
       finished = true;
       signInWithRedirect({ provider: "Google" }).catch(() => {
         finished = false;
@@ -83,7 +93,7 @@ export function AuthCallback() {
     const answer = new URLSearchParams(window.location.search);
     const linkedJustNow =
       (answer.get("error_description") ?? "").includes(LINKED_JUST_NOW) &&
-      mayRetryOnce();
+      !alreadyRetried();
     // Google or Cognito refused, or the student pressed "Cancel".
     if (answer.has("error") && !linkedJustNow) fail();
 
@@ -94,18 +104,20 @@ export function AuthCallback() {
       if (payload.event === "signInWithRedirect_failure")
         (linkedJustNow ? signInAgain : fail)();
     });
-    const retryTimer = linkedJustNow
-      ? window.setTimeout(signInAgain, RETRY_ANYWAY_AFTER_MS)
-      : undefined;
 
-    // The exchange may already have finished before we started listening.
-    getCurrentUser().then(enterApp, () => undefined);
+    // The library may already have finished before we started listening. It
+    // holds this call back until it has dealt with Google's answer and cleared
+    // what it kept, so an answer here means the same as the events above.
+    getCurrentUser().then(enterApp, () => {
+      if (linkedJustNow) signInAgain();
+    });
 
     const timer = window.setTimeout(fail, GIVE_UP_AFTER_MS);
     return () => {
+      // Answers still on their way belong to a screen that is gone.
+      finished = true;
       stopListening();
       window.clearTimeout(timer);
-      window.clearTimeout(retryTimer);
     };
   }, []);
 

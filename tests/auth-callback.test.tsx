@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AuthCallback } from "@/components/auth/auth-callback";
@@ -180,7 +181,13 @@ test("what analytics is told: a Google sign-in that did not finish", () => {
 const LINKED =
   "?error=invalid_request&error_description=Already+found+an+entry+for+username+google_123";
 
+/** The library is still dealing with Google's answer: it holds the call. */
+function libraryStillBusy() {
+  getCurrentUser.mockReturnValue(new Promise(() => undefined));
+}
+
 test("the sign-in that linked Google to an existing account is started again, unseen", () => {
+  libraryStillBusy();
   arriveAt(LINKED);
   render(<AuthCallback />);
 
@@ -194,16 +201,56 @@ test("the sign-in that linked Google to an existing account is started again, un
   expect(screen.getByRole("status").textContent).toMatch(/Signing you in/);
 });
 
-test("it is started again even if the library never reports the failure", () => {
-  vi.useFakeTimers();
+test("it is started again when the library had finished before we listened", async () => {
   arriveAt(LINKED);
   render(<AuthCallback />);
 
-  act(() => vi.advanceTimersByTime(1_600));
-  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
+  // No event will come; the held call answering "nobody signed in" is the sign.
+  await waitFor(() => expect(signInWithRedirect).toHaveBeenCalledTimes(1));
+  announce("signInWithRedirect_failure");
 
-  // And the give-up timer no longer shows an error over the redirect.
-  act(() => vi.advanceTimersByTime(20_000));
+  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("no clock starts the retry: while the library is busy, nothing happens", () => {
+  vi.useFakeTimers();
+  libraryStillBusy();
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+
+  act(() => vi.advanceTimersByTime(19_000));
+
+  expect(signInWithRedirect).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("the screen being set up twice does not use up the one retry", async () => {
+  arriveAt(LINKED);
+  render(
+    <StrictMode>
+      <AuthCallback />
+    </StrictMode>,
+  );
+
+  await waitFor(() => expect(signInWithRedirect).toHaveBeenCalledTimes(1));
+  announce("signInWithRedirect_failure");
+
+  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("leaving before the retry starts keeps it for the next visit", () => {
+  libraryStillBusy();
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+  cleanup();
+  expect(signInWithRedirect).not.toHaveBeenCalled();
+
+  render(<AuthCallback />);
+  announce("signInWithRedirect_failure");
+
+  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
