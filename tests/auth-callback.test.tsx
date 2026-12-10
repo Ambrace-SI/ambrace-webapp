@@ -20,8 +20,10 @@ vi.mock("next/link", () => ({
 }));
 
 const getCurrentUser = vi.fn();
+const signInWithRedirect = vi.fn();
 vi.mock("aws-amplify/auth", () => ({
   getCurrentUser: () => getCurrentUser(),
+  signInWithRedirect: (input: unknown) => signInWithRedirect(input),
 }));
 vi.mock("@/lib/auth/client", () => ({ configureAuth: vi.fn() }));
 
@@ -53,6 +55,8 @@ beforeEach(() => {
   replace.mockReset();
   getCurrentUser.mockReset();
   getCurrentUser.mockRejectedValue(new Error("not signed in yet"));
+  signInWithRedirect.mockReset();
+  signInWithRedirect.mockResolvedValue(undefined);
   window.sessionStorage.clear();
   arriveAt("?code=abc&state=xyz");
 });
@@ -169,4 +173,84 @@ test("what analytics is told: a Google sign-in that did not finish", () => {
   expect(analytics.track.mock.calls).toEqual([
     ["sign_in_failed", { method: "google", reason: "RedirectFailed" }],
   ]);
+});
+
+// AMBRACE-118: the sign-in that links Google to an existing account ends in
+// this error at Cognito, and the next one works.
+const LINKED =
+  "?error=invalid_request&error_description=Already+found+an+entry+for+username+google_123";
+
+test("the sign-in that linked Google to an existing account is started again, unseen", () => {
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+
+  // Not before the library has cleared the failed attempt.
+  expect(signInWithRedirect).not.toHaveBeenCalled();
+  announce("signInWithRedirect_failure");
+
+  expect(signInWithRedirect).toHaveBeenCalledWith({ provider: "Google" });
+  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status").textContent).toMatch(/Signing you in/);
+});
+
+test("it is started again even if the library never reports the failure", () => {
+  vi.useFakeTimers();
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+
+  act(() => vi.advanceTimersByTime(1_600));
+  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
+
+  // And the give-up timer no longer shows an error over the redirect.
+  act(() => vi.advanceTimersByTime(20_000));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("the same error a second time is a failure: it never loops", () => {
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+  announce("signInWithRedirect_failure");
+  cleanup();
+
+  render(<AuthCallback />);
+  announce("signInWithRedirect_failure");
+
+  expect(signInWithRedirect).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("alert")).toBeTruthy();
+});
+
+test("after the retry signs in, a later link may be retried again", () => {
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+  announce("signInWithRedirect_failure");
+  cleanup();
+
+  arriveAt("?code=abc&state=xyz");
+  render(<AuthCallback />);
+  announce("signInWithRedirect");
+
+  expect(replace).toHaveBeenCalledWith("/");
+  expect(
+    window.sessionStorage.getItem("ambrace.auth.google-retried"),
+  ).toBeNull();
+});
+
+test("a retry that cannot start is explained", async () => {
+  signInWithRedirect.mockRejectedValue(new Error("no network"));
+  arriveAt(LINKED);
+  render(<AuthCallback />);
+
+  announce("signInWithRedirect_failure");
+
+  await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+});
+
+test("any other error from Cognito is not retried", () => {
+  arriveAt("?error=invalid_request&error_description=PreSignUp+failed");
+  render(<AuthCallback />);
+  announce("signInWithRedirect_failure");
+
+  expect(signInWithRedirect).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toBeTruthy();
 });

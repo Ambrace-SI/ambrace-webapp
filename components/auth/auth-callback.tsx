@@ -4,7 +4,7 @@
 // code in the address bar and exchange it for a session.
 import "aws-amplify/auth/enable-oauth-listener";
 
-import { getCurrentUser } from "aws-amplify/auth";
+import { getCurrentUser, signInWithRedirect } from "aws-amplify/auth";
 import { Hub } from "aws-amplify/utils";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -20,6 +20,36 @@ import { SIGN_IN_PATH } from "@/lib/auth/routes";
 /** Long enough for a slow connection, short enough not to feel stuck. */
 const GIVE_UP_AFTER_MS = 20_000;
 
+/**
+ * Cognito's answer to the one sign-in that linked Google to the student's
+ * existing email and password account (AMBRACE-118): the link is made, but
+ * that attempt ends in this error and the next one signs in. So we start the
+ * next one for them, once.
+ */
+const LINKED_JUST_NOW = "Already found an entry for username";
+const RETRIED_KEY = "ambrace.auth.google-retried";
+/** If the library never reports that it has dealt with the error. */
+const RETRY_ANYWAY_AFTER_MS = 1_500;
+
+/** True the first time only, so a retry can never loop. */
+function mayRetryOnce(): boolean {
+  try {
+    if (window.sessionStorage.getItem(RETRIED_KEY)) return false;
+    window.sessionStorage.setItem(RETRIED_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forgetRetry() {
+  try {
+    window.sessionStorage.removeItem(RETRIED_KEY);
+  } catch {
+    // Nothing was remembered.
+  }
+}
+
 export function AuthCallback() {
   const [failed, setFailed] = useState(false);
 
@@ -30,23 +60,43 @@ export function AuthCallback() {
     const enterApp = () => {
       if (finished) return;
       finished = true;
+      forgetRetry();
       track("signed_in", { method: "google" });
       window.location.replace(takeReturnPath());
     };
     const fail = () => {
       if (finished) return;
       finished = true;
+      forgetRetry();
       track("sign_in_failed", { method: "google", reason: "RedirectFailed" });
       setFailed(true);
     };
+    const signInAgain = () => {
+      if (finished) return;
+      finished = true;
+      signInWithRedirect({ provider: "Google" }).catch(() => {
+        finished = false;
+        fail();
+      });
+    };
 
+    const answer = new URLSearchParams(window.location.search);
+    const linkedJustNow =
+      (answer.get("error_description") ?? "").includes(LINKED_JUST_NOW) &&
+      mayRetryOnce();
     // Google or Cognito refused, or the student pressed "Cancel".
-    if (new URLSearchParams(window.location.search).has("error")) fail();
+    if (answer.has("error") && !linkedJustNow) fail();
 
     const stopListening = Hub.listen("auth", ({ payload }) => {
       if (payload.event === "signInWithRedirect") enterApp();
-      if (payload.event === "signInWithRedirect_failure") fail();
+      // The library has now cleared what it kept for the failed attempt, so a
+      // new one can start without the two getting mixed up.
+      if (payload.event === "signInWithRedirect_failure")
+        (linkedJustNow ? signInAgain : fail)();
     });
+    const retryTimer = linkedJustNow
+      ? window.setTimeout(signInAgain, RETRY_ANYWAY_AFTER_MS)
+      : undefined;
 
     // The exchange may already have finished before we started listening.
     getCurrentUser().then(enterApp, () => undefined);
@@ -55,6 +105,7 @@ export function AuthCallback() {
     return () => {
       stopListening();
       window.clearTimeout(timer);
+      window.clearTimeout(retryTimer);
     };
   }, []);
 
