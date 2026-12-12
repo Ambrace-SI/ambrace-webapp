@@ -7,6 +7,9 @@ import {
   readPendingEmail,
   rememberPendingEmail,
   rememberReturnPath,
+  clearSignInNotice,
+  readSignInNotice,
+  rememberSignInNotice,
   takeReturnPath,
 } from "@/lib/auth/handoff";
 import { useCooldown } from "@/lib/hooks/use-cooldown";
@@ -15,6 +18,23 @@ beforeEach(() => window.sessionStorage.clear());
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe("the note for the sign-in screen", () => {
+  test("is read until cleared", () => {
+    rememberSignInNotice("account-deleted");
+
+    expect(readSignInNotice()).toBe("account-deleted");
+    expect(readSignInNotice()).toBe("account-deleted");
+    clearSignInNotice();
+    expect(readSignInNotice()).toBeNull();
+  });
+
+  test("anything else found in storage is ignored", () => {
+    window.sessionStorage.setItem("ambrace.auth.notice", "<b>hi</b>");
+
+    expect(readSignInNotice()).toBeNull();
+  });
 });
 
 describe("remembering where to go after a Google sign-in", () => {

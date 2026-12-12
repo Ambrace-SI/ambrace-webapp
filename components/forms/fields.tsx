@@ -36,9 +36,12 @@ export function TextField({
   optional?: boolean;
 }) {
   const id = useId();
+  const { "aria-describedby": describedByCaller, ...inputProps } = props;
+  // Anything the caller points at is read first, then the hint or error.
   const describedBy =
-    [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ") ||
-    undefined;
+    [describedByCaller, error && `${id}-error`, hint && `${id}-hint`]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div className="flex flex-col gap-2">
@@ -50,7 +53,7 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={cn("h-11 px-3.5 md:text-base", className)}
-        {...props}
+        {...inputProps}
       />
       {hint && !error ? (
         <p id={`${id}-hint`} className="text-sm text-muted-foreground">

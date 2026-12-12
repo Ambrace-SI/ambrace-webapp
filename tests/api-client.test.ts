@@ -12,9 +12,18 @@ import api, {
   setUnauthorizedHandler,
   startVivaSession,
 } from "@/lib/api/axios";
-import { httpStatus, isSignedOutError } from "@/lib/api/errors";
+import {
+  httpStatus,
+  isAccountDeletedError,
+  isSignedOutError,
+} from "@/lib/api/errors";
 import { deleteViva, getHistory, renameViva } from "@/lib/api/history";
-import { getMe, saveProfile } from "@/lib/api/me";
+import {
+  DELETE_ACCOUNT_TIMEOUT_MS,
+  deleteMe,
+  getMe,
+  saveProfile,
+} from "@/lib/api/me";
 import type { ConcludeVivaRequest, VivaStartRequest } from "@/types/viva";
 
 type Sent = {
@@ -276,6 +285,36 @@ describe("history calls", () => {
       method: "delete",
       url: "/api/v1/viva/session-1",
     });
+  });
+});
+
+describe("deleting the account", () => {
+  test("is a DELETE of the profile, waiting longer than the server's own limit", async () => {
+    let timeout: number | undefined;
+    respond = (config) => {
+      timeout = config.timeout;
+      return { status: 204, data: "" };
+    };
+
+    await deleteMe();
+
+    expect(sent[0]).toMatchObject({ method: "delete", url: "/api/v1/me" });
+    expect(timeout).toBe(DELETE_ACCOUNT_TIMEOUT_MS);
+    expect(DELETE_ACCOUNT_TIMEOUT_MS).toBeGreaterThan(30_000);
+  });
+
+  test("a refusal because the account is gone is told apart from an ended session", async () => {
+    answer(401, { detail: { error: "unauthorized", code: "ACCOUNT_DELETED" } });
+    const gone = await getMe().catch((error: unknown) => error);
+    answer(401, { detail: "Not authenticated" });
+    const ended = await getMe().catch((error: unknown) => error);
+    answer(503, { detail: { code: "ACCOUNT_DELETED" } });
+    const outage = await getMe().catch((error: unknown) => error);
+
+    expect(isAccountDeletedError(gone)).toBe(true);
+    expect(isAccountDeletedError(ended)).toBe(false);
+    expect(isAccountDeletedError(outage)).toBe(false);
+    expect(isAccountDeletedError(new Error("x"))).toBe(false);
   });
 });
 

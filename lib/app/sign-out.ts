@@ -34,14 +34,19 @@ async function signedInWithGoogle(): Promise<boolean> {
  * If ending the session fails (offline, or already signed out) leaving the app
  * is still what was asked for, so we go to sign-in anyway.
  */
-export async function leaveAmbrace(): Promise<void> {
+export async function leaveAmbrace({
+  event = "signed_out",
+}: {
+  /** What to tell analytics, or null when leaving was not the student's choice. */
+  event?: "signed_out" | "account_deleted" | null;
+} = {}): Promise<void> {
   configureAuth();
   const toSignIn = () => window.location.assign(SIGN_IN_PATH);
   const google = await signedInWithGoogle();
 
   // Said while the student is still known, then the device forgets them, so
   // whoever uses this browser next starts as a stranger.
-  track("signed_out");
+  if (event) track(event);
   forgetStudent();
 
   try {

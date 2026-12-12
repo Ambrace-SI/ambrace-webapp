@@ -57,6 +57,36 @@ async function fillAndSubmit(email: string, password: string) {
   return user;
 }
 
+describe("a note from the screen before", () => {
+  test("a deleted account is told so once, announced politely", async () => {
+    window.sessionStorage.setItem("ambrace.auth.notice", "account-deleted");
+    render(<SignInForm />);
+
+    const note = await screen.findByText("Your account was deleted.");
+    expect(note.closest("[aria-live='polite']")).toBeTruthy();
+    expect(window.sessionStorage.getItem("ambrace.auth.notice")).toBeNull();
+
+    cleanup();
+    render(<SignInForm />);
+    expect(screen.queryByText("Your account was deleted.")).toBeNull();
+  });
+
+  test("a session that ended before deleting says how to finish", async () => {
+    window.sessionStorage.setItem("ambrace.auth.notice", "session-ended");
+    render(<SignInForm />);
+
+    expect(
+      await screen.findByText(/Sign in again, then delete it from Settings/),
+    ).toBeTruthy();
+  });
+
+  test("with no note, nothing is shown", () => {
+    render(<SignInForm />);
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
 test("obvious slips are caught before anything is sent", async () => {
   render(<SignInForm />);
 

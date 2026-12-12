@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ChangePasswordForm } from "@/components/settings/account/change-password";
+import { DeleteAccountRow } from "@/components/settings/account/delete-account";
 import {
   RowButton,
   SettingRow,
@@ -14,16 +15,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
 import { leaveAmbrace } from "@/lib/app/sign-out";
 import type { SignInAccount } from "@/lib/auth/account";
+import { useMe } from "@/lib/hooks/use-me";
 import { useSignInAccount } from "@/lib/hooks/use-sign-in-account";
+import { isEducator } from "@/types/profile";
 
 /**
  * The Account part of Settings: how the student gets in, and the way out.
+ *
+ * Deleting the account comes last, in a group of its own, apart from the
+ * everyday rows above it.
  *
  * Everything here is about the account itself rather than about the student,
  * which is why it is kept apart from Profile.
  */
 export function AccountSettings() {
   const account = useSignInAccount();
+  const accountType = useMe().data?.profile?.account_type;
 
   return (
     <>
@@ -50,6 +57,12 @@ export function AccountSettings() {
 
       <SettingsGroup title="This device">
         <SignOutRow />
+      </SettingsGroup>
+
+      <SettingsGroup title="Delete account">
+        <DeleteAccountRow
+          teacher={accountType ? isEducator(accountType) : false}
+        />
       </SettingsGroup>
     </>
   );
