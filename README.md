@@ -70,6 +70,10 @@ Deliberate changes since Veenoe:
   no longer receive a report or score from the live examiner. The transcript is
   sent when the viva ends and the feedback is fetched afterwards
   (`lib/hooks/use-viva-result.ts`).
+- AMBRACE-122: `lib/hooks/useVivaSession.ts` sends the conclusion as an
+  application control message, like the kickoff. The examiner's system
+  instruction defines the closing turn; the message adds no report and no fixed
+  language.
 
 Also ported from Veenoe but not checksummed: `lib/api/`, `lib/curriculum/`,
 `lib/analytics/posthog.ts`, `types/viva.ts` and `data/curriculum/`.

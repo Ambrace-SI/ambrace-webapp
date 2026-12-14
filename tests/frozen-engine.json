@@ -7,7 +7,7 @@
   "lib/gemini/message-processor.ts": "b23b6004ad2da562982dbc7b18327f9b906d563efcefc377883648359d7e6220",
   "lib/gemini/transcript-assembler.ts": "ce0da5be6dd82828a238370c2a236581b43b4fa1a8895e31497269410328f0a2",
   "lib/hooks/useSessionTimer.ts": "11d931086301f93bdf10fef8a1d02568f895397319e3f56fcd3edc32469d53ec",
-  "lib/hooks/useVivaSession.ts": "b235f070e6c5458bbd47719ac57cc7c79e421062a4ca3a6ea58d0d7e51d8d718",
+  "lib/hooks/useVivaSession.ts": "22a8a2c46ea5f18ce435402de3475aa70633f94875f1aaf47d1e39d606bde9bd",
   "lib/hooks/viva/audio-pipeline.ts": "5215f9d81614cf0bc9484d0da9da8bfd1740452c2a8e75ef78a84e086fb4a405",
   "lib/hooks/viva/conclusion-watchdog.ts": "907742bd20954ea52016ef51fa1fccdf69b84ac57657174f471d92a8c4135a59",
   "lib/hooks/viva/live-recovery-handlers.ts": "bd6504a47dde85d45d35b789c9d0c9dff6a46e96b8345a2b08d6612c148a8db0",
