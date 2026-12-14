@@ -48,6 +48,7 @@ function saved(profile: ProfileUpdate): Me {
       board: null,
       school_name: null,
       school_address: null,
+      preferred_language: "en",
       ...profile,
       created_at: "2026-11-21T10:00:00Z",
       updated_at: "2026-11-21T10:00:00Z",
@@ -151,9 +152,32 @@ describe("step one: the name and the class", () => {
       phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
+      preferred_language: "en",
     });
     // Finishing step one must not throw the student out before step two.
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  test("the language is asked after the class, says why, and is saved with it", async () => {
+    const user = await renderFlow();
+
+    const english = screen.getByRole("radio", { name: "English" });
+    expect(english.getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getByText(/Your examiner will talk with you in this language/),
+    ).toBeTruthy();
+
+    await user.type(screen.getByLabelText("What should we call you?"), "Asha");
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
+    await user.click(screen.getByRole("radio", { name: "9" }));
+    await user.click(screen.getByRole("radio", { name: "Hinglish" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      class_level: 9,
+      preferred_language: "hinglish",
+    });
   });
 
   test("a failed save keeps the student on the step with their answers", async () => {
@@ -248,6 +272,7 @@ describe("step two: the optional details", () => {
       phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
+      preferred_language: "en",
       board: "ICSE",
       school_name: "Hill View School",
       school_address: null,
@@ -464,7 +489,10 @@ describe("what analytics is told", () => {
     await finishStepOne();
 
     expect(analytics.track.mock.calls).toEqual([
-      ["onboarding_completed", { account_type: "student", class_level: 9 }],
+      [
+        "onboarding_completed",
+        { account_type: "student", class_level: 9, language: "en" },
+      ],
     ]);
   });
 
@@ -479,7 +507,10 @@ describe("what analytics is told", () => {
 
     expect(saveProfile).toHaveBeenCalledTimes(2);
     expect(analytics.track.mock.calls).toEqual([
-      ["onboarding_completed", { account_type: "student", class_level: 9 }],
+      [
+        "onboarding_completed",
+        { account_type: "student", class_level: 9, language: "en" },
+      ],
     ]);
   });
 

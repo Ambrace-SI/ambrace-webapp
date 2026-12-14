@@ -102,6 +102,7 @@ describe("what is sent to the API", () => {
       phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
+      preferred_language: "en",
     });
   });
 
@@ -116,6 +117,7 @@ describe("what is sent to the API", () => {
       phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
+      preferred_language: "en",
       board: "ICSE",
       school_name: null,
       school_address: "Pune",
@@ -203,6 +205,7 @@ describe("a saved profile, opened for editing", () => {
     board: "CBSE" as const,
     school_name: "DPS",
     school_address: "12 MG Road",
+    preferred_language: "en" as const,
     created_at: "2026-11-21T10:00:00Z",
     updated_at: "2026-11-21T10:00:00Z",
   };
@@ -214,6 +217,7 @@ describe("a saved profile, opened for editing", () => {
       phoneCountry: "IN",
       phoneNumber: "9876543210",
       classLevel: 9,
+      preferredLanguage: "en",
       board: "CBSE",
       schoolName: "DPS",
       schoolAddress: "12 MG Road",
@@ -241,6 +245,7 @@ describe("a saved profile, opened for editing", () => {
       phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
+      preferred_language: "en",
       board: "CBSE",
       school_name: "DPS",
       school_address: "12 MG Road",
@@ -279,6 +284,7 @@ describe("the WhatsApp number", () => {
       board: null,
       school_name: null,
       school_address: null,
+      preferred_language: "en" as const,
       created_at: "2026-11-21T10:00:00Z",
       updated_at: "2026-11-21T10:00:00Z",
     });
@@ -308,6 +314,7 @@ describe("the WhatsApp number", () => {
       board: null,
       school_name: null,
       school_address: null,
+      preferred_language: "en" as const,
       created_at: "2026-11-21T10:00:00Z",
       updated_at: "2026-11-21T10:00:00Z",
     };

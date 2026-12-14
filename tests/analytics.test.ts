@@ -52,6 +52,7 @@ const ME: Me = {
     board: "CBSE",
     school_name: "Hill View School",
     school_address: "12 Lake Road",
+    preferred_language: "en",
     created_at: "2026-11-21T10:00:00Z",
     updated_at: "2026-11-21T10:00:00Z",
   },
