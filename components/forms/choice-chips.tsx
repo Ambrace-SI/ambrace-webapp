@@ -20,6 +20,7 @@ export function ChoiceChips<Value extends string | number>({
   onChange,
   error,
   columns,
+  hint,
   optional = false,
 }: {
   legend: string;
@@ -28,6 +29,8 @@ export function ChoiceChips<Value extends string | number>({
   onChange: (value: Value | null) => void;
   error?: string;
   columns: string;
+  /** Says why the question is asked, under the options. */
+  hint?: string;
   /** Optional groups let a second tap clear the choice. */
   optional?: boolean;
 }) {
@@ -52,7 +55,7 @@ export function ChoiceChips<Value extends string | number>({
   return (
     <fieldset
       className="flex flex-col gap-2"
-      aria-describedby={error ? `${id}-error` : undefined}
+      aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
     >
       <legend className="mb-2 flex w-full items-baseline justify-between text-sm font-medium">
         <span>{legend}</span>
@@ -92,6 +95,11 @@ export function ChoiceChips<Value extends string | number>({
           );
         })}
       </div>
+      {hint && !error ? (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       <FieldError id={`${id}-error`} message={error} />
     </fieldset>
   );

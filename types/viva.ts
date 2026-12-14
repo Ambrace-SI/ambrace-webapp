@@ -3,6 +3,7 @@
  */
 
 import type { CurriculumSelection } from "../lib/curriculum/types";
+import type { VivaLanguage } from "./profile";
 
 /** Backend start payload: the resolved selection defines scope; topic is the readable session label. */
 export interface VivaStartRequest {
@@ -15,6 +16,8 @@ export interface VivaStartRequest {
   voice_name?: string;
   enable_thinking?: boolean;
   thinking_budget?: number;
+  /** The student's saved language. The server uses English without it. */
+  language?: VivaLanguage;
 }
 
 export interface VivaStartResponse {

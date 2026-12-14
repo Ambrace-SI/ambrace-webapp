@@ -1,6 +1,7 @@
 /** Selection rules shared by the setup form and its unconfirmed topic dropdown. */
 import { curriculum, CATALOG_ID, CATALOG_VERSION } from "./selectors";
 import type { CurriculumSelection } from "./types";
+import type { VivaLanguage } from "../../types/profile";
 import type { VivaStartRequest } from "../../types/viva";
 
 /** Editable focus for one chapter; empty topic lists mean the entire chapter. */
@@ -228,11 +229,13 @@ export function canStartViva(
  * Convert a resolved selection into the backend start contract.
  * The readable topic string supplies session titles/history; curriculum_selection
  * supplies the examiner scope. Topic IDs remain in the request for persistence.
+ * `language` is the student's saved preference, which the examiner speaks in.
  */
 export function mapVivaRequest(
   studentName: string,
   voiceName: string,
   curriculumSelection: CurriculumSelection,
+  language: VivaLanguage,
 ): VivaStartRequest {
   return {
     student_name: studentName.trim(),
@@ -249,5 +252,6 @@ export function mapVivaRequest(
     voice_name: voiceName,
     enable_thinking: false,
     thinking_budget: 0,
+    language,
   };
 }

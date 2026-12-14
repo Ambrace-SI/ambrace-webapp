@@ -34,6 +34,9 @@ import {
   BOARDS,
   BOARD_LABELS,
   CLASS_LEVELS,
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  LANGUAGE_LABELS,
   type Profile,
 } from "@/types/profile";
 
@@ -67,6 +70,10 @@ const CLASS_OPTIONS = CLASS_LEVELS.map((level) => ({
 const BOARD_OPTIONS = BOARDS.map((board) => ({
   value: board,
   label: BOARD_LABELS[board],
+}));
+const LANGUAGE_OPTIONS = LANGUAGES.map((language) => ({
+  value: language.id,
+  label: language.label,
 }));
 
 /**
@@ -161,6 +168,28 @@ const DETAILS: Detail[] = [
         onChange={(classLevel) => update({ classLevel })}
         error={error}
         columns="grid-cols-4"
+      />
+    ),
+  },
+  {
+    key: "preferredLanguage",
+    studentsOnly: true,
+    label: "Language",
+    description: "Your examiner talks with you in this language.",
+    shown: (profile) =>
+      LANGUAGE_LABELS[profile.preferred_language ?? DEFAULT_LANGUAGE],
+    whileEditing:
+      "Your next viva will be in this language. You can still mix Hindi and English while you answer.",
+    Editor: ({ draft, update }) => (
+      <ChoiceChips
+        legend="Language"
+        options={LANGUAGE_OPTIONS}
+        value={draft.preferredLanguage}
+        // There is always a language: pressing the chosen one keeps it.
+        onChange={(preferredLanguage) =>
+          preferredLanguage && update({ preferredLanguage })
+        }
+        columns="grid-cols-3"
       />
     ),
   },

@@ -27,6 +27,7 @@ import { useVivaStore } from "@/lib/store/viva-store";
 import { describeStartError } from "@/lib/viva/start-error";
 import type { CurriculumSelection } from "@/lib/curriculum/types";
 import type { StudentAssignment } from "@/types/assignments";
+import { DEFAULT_LANGUAGE } from "@/types/profile";
 import {
   DEFAULT_VOICE,
   SessionState,
@@ -159,19 +160,22 @@ export function VivaRoom() {
 
   const profile = me?.profile;
   if (!profile) return <RoomOutline />;
+  const language = profile.preferred_language ?? DEFAULT_LANGUAGE;
 
   /** Practice: the student chose the chapter themselves. */
   function start({ selection, voiceName }: VivaChoice) {
     // Name and class come from the profile, never from the form.
     return begin(selection, voiceName, () =>
-      startVivaSession(mapVivaRequest(profile!.name, voiceName, selection)),
+      startVivaSession(
+        mapVivaRequest(profile!.name, voiceName, selection, language),
+      ),
     );
   }
 
   /** A viva a teacher set: the server builds it from the assignment. */
   function startAssigned(assignment: StudentAssignment) {
     return begin(assignment.curriculum_selection, DEFAULT_VOICE, () =>
-      startAssignment(assignment.group_id, assignment.assignment_id),
+      startAssignment(assignment.group_id, assignment.assignment_id, language),
     );
   }
 
@@ -191,6 +195,7 @@ export function VivaRoom() {
       chapter: chapter.name,
       topic_count: chapter.topics.length,
       voice: voiceName,
+      language,
     };
     setStartError(null);
     setStarting(true);

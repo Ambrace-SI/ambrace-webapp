@@ -50,6 +50,7 @@ import {
   BOARDS,
   BOARD_LABELS,
   CLASS_LEVELS,
+  LANGUAGES,
   isEducator,
   type AccountType,
 } from "@/types/profile";
@@ -94,6 +95,11 @@ const CLASS_OPTIONS = CLASS_LEVELS.map((level) => ({
 const BOARD_OPTIONS = BOARDS.map((board) => ({
   value: board,
   label: BOARD_LABELS[board],
+}));
+
+const LANGUAGE_OPTIONS = LANGUAGES.map((language) => ({
+  value: language.id,
+  label: language.label,
 }));
 
 const SAVE_FAILED =
@@ -209,6 +215,7 @@ function OnboardingSteps({
       track("onboarding_completed", {
         account_type: saved.account_type,
         class_level: saved.class_level ?? null,
+        language: saved.preferred_language ?? null,
       });
     }
     // An educator's school and board belong to their groups, not to them.
@@ -277,7 +284,7 @@ function OnboardingSteps({
                 <p className="text-muted-foreground">
                   {educator
                     ? "Your students will see this name on the vivas you set."
-                    : "Two quick things, so your examiner knows who they're talking to and what to ask."}
+                    : "A few quick things, so your examiner knows who they're talking to, what to ask and in which language."}
                 </p>
               </div>
 
@@ -329,6 +336,20 @@ function OnboardingSteps({
                   }}
                   error={errors.classLevel}
                   columns="grid-cols-4"
+                />
+              )}
+
+              {educator ? null : (
+                <ChoiceChips
+                  legend="Which language should we talk in?"
+                  options={LANGUAGE_OPTIONS}
+                  value={draft.preferredLanguage}
+                  // There is always a language: pressing the chosen one keeps it.
+                  onChange={(preferredLanguage) =>
+                    preferredLanguage && update({ preferredLanguage })
+                  }
+                  columns="grid-cols-3"
+                  hint="Your examiner will talk with you in this language. You can mix Hindi and English while you answer, and change it anytime in Settings."
                 />
               )}
 
