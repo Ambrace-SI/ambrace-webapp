@@ -38,6 +38,7 @@ import {
   LANGUAGES,
   LANGUAGE_LABELS,
   type Profile,
+  type ProfileUpdate,
 } from "@/types/profile";
 
 /** What an editor is given: the profile being edited, and how to change it. */
@@ -350,10 +351,9 @@ function DetailEditor({
     setFormError(undefined);
     if (problem) return;
 
-    const request = toProfileUpdate(draft, { includeOptional: true });
+    const request = requestFor(draft, detail);
     const unchanged =
-      JSON.stringify(request) ===
-      JSON.stringify(toProfileUpdate(saved, { includeOptional: true }));
+      JSON.stringify(request) === JSON.stringify(requestFor(saved, detail));
     // Nothing to send; Save still does what was asked and closes the row.
     if (unchanged) return onDone();
 
@@ -388,6 +388,18 @@ function DetailEditor({
       />
     </EditForm>
   );
+}
+
+/**
+ * What one row's Save sends. The language can be changed on the phone while
+ * this page is open, so only the Language row sends it. Every other row leaves
+ * it out, and the server keeps the saved language rather than this page's
+ * older copy.
+ */
+function requestFor(draft: ProfileDraft, detail: Detail): ProfileUpdate {
+  const request = toProfileUpdate(draft, { includeOptional: true });
+  if (detail.key !== "preferredLanguage") delete request.preferred_language;
+  return request;
 }
 
 /**

@@ -514,7 +514,7 @@ describe("changing a detail", () => {
       phone_number: "+919876543210",
       account_type: "student",
       class_level: 9,
-      preferred_language: "en",
+      // Left out: the language may have changed on the phone meanwhile.
       board: "CBSE",
       school_name: null,
       school_address: null,
@@ -543,6 +543,27 @@ describe("changing a detail", () => {
         school_name: "DPS",
       }),
     );
+  });
+
+  test("the Language row offers all three, and only it sends the language", async () => {
+    renderSettings("profile");
+    expect(within(row("Language")).getByText("English")).toBeTruthy();
+    await press("Edit language");
+
+    const languages = within(row("Language")).getAllByRole("radio");
+    expect(languages.map((chip) => chip.textContent)).toEqual([
+      "English",
+      "हिंदी",
+      "Hinglish",
+    ]);
+    await user().click(screen.getByRole("radio", { name: "Hinglish" }));
+    await press("Save");
+
+    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      class_level: 9,
+      preferred_language: "hinglish",
+    });
   });
 
   test("the class is picked from all eight, entered at the chosen one, and saved", async () => {
