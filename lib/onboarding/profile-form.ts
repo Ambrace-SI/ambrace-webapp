@@ -5,6 +5,7 @@ import {
 
 import {
   BOARDS,
+  DEFAULT_LANGUAGE,
   MAX_CLASS_LEVEL,
   MIN_CLASS_LEVEL,
   isEducator,
@@ -12,6 +13,7 @@ import {
   type Board,
   type Profile,
   type ProfileUpdate,
+  type VivaLanguage,
 } from "@/types/profile";
 
 /**
@@ -49,6 +51,7 @@ export type ProfileDraft = {
   /** The number without the country code. */
   phoneNumber: string;
   classLevel: number | null;
+  preferredLanguage: VivaLanguage;
   board: Board | null;
   schoolName: string;
   schoolAddress: string;
@@ -60,6 +63,7 @@ export const EMPTY_DRAFT: ProfileDraft = {
   phoneCountry: DEFAULT_PHONE_COUNTRY,
   phoneNumber: "",
   classLevel: null,
+  preferredLanguage: DEFAULT_LANGUAGE,
   board: null,
   schoolName: "",
   schoolAddress: "",
@@ -81,6 +85,7 @@ export function draftFromProfile(profile: Profile): ProfileDraft {
     name: profile.name,
     ...phoneDraft(profile.phone_number),
     classLevel: profile.class_level,
+    preferredLanguage: profile.preferred_language ?? DEFAULT_LANGUAGE,
     board: profile.board,
     schoolName: profile.school_name ?? "",
     schoolAddress: profile.school_address ?? "",
@@ -182,6 +187,7 @@ function requiredFields(draft: ProfileDraft): ProfileUpdate {
     phone_number,
     account_type: "student",
     class_level: draft.classLevel,
+    preferred_language: draft.preferredLanguage,
   };
 }
 

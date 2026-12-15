@@ -53,9 +53,9 @@ describe("the groups client calls the documented routes", () => {
     ["listAssigned", [], "get", ["/api/v1/groups/assigned"]],
     [
       "startAssignment",
-      ["g1", "a1"],
+      ["g1", "a1", "hi"],
       "post",
-      ["/api/v1/groups/g1/assignments/a1/start"],
+      ["/api/v1/groups/g1/assignments/a1/start", { language: "hi" }],
     ],
     [
       "getAssignmentResults",

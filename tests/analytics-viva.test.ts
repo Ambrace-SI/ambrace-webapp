@@ -44,6 +44,7 @@ const CHOICE = {
   chapter: "Cell",
   topic_count: 0,
   voice: "Puck",
+  language: "en" as const,
 };
 const CONCLUDED = { sessionId: "session-1" };
 

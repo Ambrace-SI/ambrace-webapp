@@ -382,6 +382,9 @@ describe("finishing", () => {
 
     expect(client.sent).toHaveLength(2);
     expect(client.sent[1]).toMatch(/conclude_viva/);
+    // A control message, like the kickoff: no report argument, no fixed language.
+    expect(client.sent[1]).toMatch(/^Application control: /);
+    expect(client.sent[1]).not.toMatch(/report|English unless/);
     expect(state().sessionState).toBe(SessionState.CONCLUDING);
     expect(abandonViva).not.toHaveBeenCalled();
   });

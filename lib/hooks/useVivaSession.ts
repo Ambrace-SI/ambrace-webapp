@@ -27,7 +27,7 @@ import {
 } from "./viva/session-lifecycle";
 
 const CONCLUSION_PROMPT =
-  "The session must end now. First speak a brief, warm thank-you and goodbye in the current language (English unless the student explicitly requested Hindi). Then call the existing conclude_viva tool once with the report based on this session. Do not ask another question or generate a second report.";
+  "Application control: Conclude the viva now. Give your short closing turn in the language you are using with the student, then call conclude_viva once. Do not ask another question.";
 
 /** Own resources for one viva; cleanup invalidates pending initialization and transport callbacks. */
 export function useVivaSession() {

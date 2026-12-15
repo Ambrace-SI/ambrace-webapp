@@ -17,6 +17,22 @@ export const CLASS_LEVELS = Array.from(
   (_, index) => MIN_CLASS_LEVEL + index,
 );
 
+/** The languages Ambrace can hold a viva in (backend app/domain/viva_language.py). */
+export type VivaLanguage = "en" | "hi" | "hinglish";
+
+export const DEFAULT_LANGUAGE: VivaLanguage = "en";
+
+/** Each language named in itself, so a student finds their own at a glance. */
+export const LANGUAGES: ReadonlyArray<{ id: VivaLanguage; label: string }> = [
+  { id: "en", label: "English" },
+  { id: "hi", label: "हिंदी" },
+  { id: "hinglish", label: "Hinglish" },
+];
+
+export const LANGUAGE_LABELS = Object.fromEntries(
+  LANGUAGES.map((language) => [language.id, language.label]),
+) as Record<VivaLanguage, string>;
+
 /**
  * Who the person is, as onboarding asks it. A teacher is an "educator" and
  * sees the app's teaching side.
@@ -49,6 +65,8 @@ export type Profile = {
   board: Board | null;
   school_name: string | null;
   school_address: string | null;
+  /** The language vivas are held in. Older profiles read as English. */
+  preferred_language: VivaLanguage;
   created_at: string;
   updated_at: string;
 };
@@ -67,6 +85,8 @@ export type ProfileUpdate = {
   board?: Board | null;
   school_name?: string | null;
   school_address?: string | null;
+  /** Left out, the saved language is kept. */
+  preferred_language?: VivaLanguage;
 };
 
 export type Me = {

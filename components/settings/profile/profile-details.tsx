@@ -34,7 +34,11 @@ import {
   BOARDS,
   BOARD_LABELS,
   CLASS_LEVELS,
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  LANGUAGE_LABELS,
   type Profile,
+  type ProfileUpdate,
 } from "@/types/profile";
 
 /** What an editor is given: the profile being edited, and how to change it. */
@@ -67,6 +71,10 @@ const CLASS_OPTIONS = CLASS_LEVELS.map((level) => ({
 const BOARD_OPTIONS = BOARDS.map((board) => ({
   value: board,
   label: BOARD_LABELS[board],
+}));
+const LANGUAGE_OPTIONS = LANGUAGES.map((language) => ({
+  value: language.id,
+  label: language.label,
 }));
 
 /**
@@ -161,6 +169,28 @@ const DETAILS: Detail[] = [
         onChange={(classLevel) => update({ classLevel })}
         error={error}
         columns="grid-cols-4"
+      />
+    ),
+  },
+  {
+    key: "preferredLanguage",
+    studentsOnly: true,
+    label: "Language",
+    description: "Your examiner talks with you in this language.",
+    shown: (profile) =>
+      LANGUAGE_LABELS[profile.preferred_language ?? DEFAULT_LANGUAGE],
+    whileEditing:
+      "Your next viva will be in this language. You can still mix Hindi and English while you answer.",
+    Editor: ({ draft, update }) => (
+      <ChoiceChips
+        legend="Language"
+        options={LANGUAGE_OPTIONS}
+        value={draft.preferredLanguage}
+        // There is always a language: pressing the chosen one keeps it.
+        onChange={(preferredLanguage) =>
+          preferredLanguage && update({ preferredLanguage })
+        }
+        columns="grid-cols-3"
       />
     ),
   },
@@ -321,10 +351,9 @@ function DetailEditor({
     setFormError(undefined);
     if (problem) return;
 
-    const request = toProfileUpdate(draft, { includeOptional: true });
+    const request = requestFor(draft, detail);
     const unchanged =
-      JSON.stringify(request) ===
-      JSON.stringify(toProfileUpdate(saved, { includeOptional: true }));
+      JSON.stringify(request) === JSON.stringify(requestFor(saved, detail));
     // Nothing to send; Save still does what was asked and closes the row.
     if (unchanged) return onDone();
 
@@ -359,6 +388,18 @@ function DetailEditor({
       />
     </EditForm>
   );
+}
+
+/**
+ * What one row's Save sends. The language can be changed on the phone while
+ * this page is open, so only the Language row sends it. Every other row leaves
+ * it out, and the server keeps the saved language rather than this page's
+ * older copy.
+ */
+function requestFor(draft: ProfileDraft, detail: Detail): ProfileUpdate {
+  const request = toProfileUpdate(draft, { includeOptional: true });
+  if (detail.key !== "preferredLanguage") delete request.preferred_language;
+  return request;
 }
 
 /**

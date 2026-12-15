@@ -15,6 +15,7 @@ import type {
   JoinedGroup,
   JoinGroupResult,
 } from "@/types/groups";
+import type { VivaLanguage } from "@/types/profile";
 import type { VivaStartResponse } from "@/types/viva";
 
 /**
@@ -122,15 +123,19 @@ export async function listAssigned(): Promise<StudentAssignment[]> {
 
 /**
  * Starts a set viva. The server builds it from the assignment and answers
- * exactly as /viva/start does, so the voice engine takes it unchanged.
+ * exactly as /viva/start does, so the voice engine takes it unchanged. The
+ * student's own language goes with it: a teacher sets the chapter, not the
+ * language a student answers in.
  */
 export async function startAssignment(
   groupId: string,
   assignmentId: string,
+  language: VivaLanguage,
 ): Promise<VivaStartResponse> {
   return (
     await api.post<VivaStartResponse>(
       `${assignmentsPath(groupId)}/${encodeURIComponent(assignmentId)}/start`,
+      { language },
     )
   ).data;
 }

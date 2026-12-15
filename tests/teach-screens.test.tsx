@@ -101,6 +101,7 @@ const TEACHER: Me = {
     board: null,
     school_name: null,
     school_address: null,
+    preferred_language: "en",
     created_at: "2026-11-24T09:00:00Z",
     updated_at: "2026-11-24T09:00:00Z",
   },
