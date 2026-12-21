@@ -95,7 +95,19 @@ test("a student with no subjects is asked, and saving sends only their ticks", a
     class_level: 11,
     subject_ids: ["physics", "english-core"],
   });
+  // The language may have been changed on the phone since this page loaded.
+  expect(saveProfile.mock.calls[0][0]).not.toHaveProperty("preferred_language");
   expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).not.toBeNull();
+});
+
+test("it waits while Settings is open, so two windows never stack", async () => {
+  window.history.replaceState(null, "", "#settings/profile");
+  renderPrompt(STUDENT);
+  expect(prompt()).toBeNull();
+
+  window.history.replaceState(null, "", "/");
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  await waitFor(() => expect(prompt()).toBeTruthy());
 });
 
 test("skipping saves nothing and it is not asked again on this browser", async () => {

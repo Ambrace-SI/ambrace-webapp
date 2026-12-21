@@ -640,6 +640,9 @@ describe("while a subject's chapters are on their way", () => {
     await chooseSubject(actor, "Science");
 
     const list = await screen.findByText("We couldn't load the chapters.");
+    // One subject failing must not lock the others, or blame the subjects.
+    expect(subjectChoice().disabled).toBe(false);
+    expect(screen.queryByText("We couldn't load your subjects.")).toBeNull();
     await actor.click(
       within(list.parentElement!).getByRole("button", { name: "Try again" }),
     );

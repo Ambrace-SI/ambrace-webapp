@@ -111,3 +111,9 @@ test("no more than twelve can be ticked, and it says why", async () => {
   await user.click(screen.getByRole("checkbox", { name: "Subject 0" }));
   expect(spare.disabled).toBe(false);
 });
+
+test("a saved subject the class no longer has is not counted", () => {
+  render(<Picker subjects={JUNIOR} start={["science", "retired-subject"]} />);
+
+  expect(screen.getByRole("status").textContent).toBe("1 selected");
+});

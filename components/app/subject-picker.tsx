@@ -63,7 +63,9 @@ export function SubjectPicker({
             .filter((known) => known === id || value.includes(known)),
     );
 
-  const full = value.length >= MAX_SUBJECTS;
+  // A saved subject the class no longer has is not on show, so not counted.
+  const count = subjects.filter((subject) => value.includes(subject.id)).length;
+  const full = count >= MAX_SUBJECTS;
 
   return (
     <div className="flex flex-col gap-4">
@@ -104,12 +106,12 @@ export function SubjectPicker({
         <div className="flex min-h-11 items-center justify-between gap-3">
           <p role="status" className="text-sm text-muted-foreground">
             {full
-              ? `${value.length} selected, the most you can choose`
-              : value.length
-                ? `${value.length} selected`
+              ? `${count} selected, the most you can choose`
+              : count
+                ? `${count} selected`
                 : "None selected yet"}
           </p>
-          {value.length ? (
+          {count ? (
             <button
               type="button"
               onClick={() => onChange([])}

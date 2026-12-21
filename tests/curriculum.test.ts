@@ -302,3 +302,70 @@ test("a browser that refuses storage still works", async () => {
     catalog.getChapters({ classLevel: 9, subjectId: "science" }).length,
   );
 });
+
+test("a damaged copy in the browser is fetched again, not trusted", async () => {
+  const store = memoryStore();
+  const key = `ambrace:catalog:${TEST_CATALOG_VERSION}:9:science`;
+  store.setItem(key, JSON.stringify([null, { id: "x" }]));
+  const getSubject = vi.fn(async (level: number, id: string) =>
+    subjectDetail(level, id),
+  );
+  const catalog = createCatalog(
+    { getClassSubjects: async (level) => classSubjects(level), getSubject },
+    () => store,
+  );
+  await catalog.loadClass(9);
+
+  await catalog.loadSubject(9, "science");
+
+  assert.equal(getSubject.mock.calls.length, 1);
+  const chapters = catalog.getChapters({ classLevel: 9, subjectId: "science" });
+  assert.ok(chapters.length > 0 && chapters.every((ch) => ch.name));
+});
+
+test("an older version is cleared even when its name starts the same", async () => {
+  const store = memoryStore();
+  store.setItem("ambrace:catalog:v10:9:science", "[]");
+  const catalog = createCatalog(
+    {
+      getClassSubjects: async (level) => classSubjects(level),
+      getSubject: async (level, id) => ({
+        ...subjectDetail(level, id),
+        catalog_version: "v1",
+      }),
+    },
+    () => store,
+  );
+  catalog.setClass(9, "v1", classSubjects(9).subjects);
+
+  await catalog.loadSubject(9, "science");
+
+  assert.deepEqual([...store.items.keys()], ["ambrace:catalog:v1:9:science"]);
+});
+
+test("only NCERT topics are offered, since that is the track every viva asks for", async () => {
+  const detail = subjectDetail(9, "science");
+  const chapter = detail.subject.books[0].chapters[0];
+  chapter.topics = [
+    { id: "in-ncert", name: "In NCERT", tracks: ["ncert", "olympiad"] },
+    { id: "olympiad-only", name: "Olympiad only", tracks: ["olympiad"] },
+  ];
+  const catalog = createCatalog(
+    {
+      getClassSubjects: async (level) => classSubjects(level),
+      getSubject: async () => detail,
+    },
+    () => null,
+  );
+  await catalog.loadClass(9);
+  await catalog.loadSubject(9, "science");
+
+  assert.deepEqual(
+    catalog.getTopics({
+      classLevel: 9,
+      subjectId: "science",
+      chapterId: chapter.id,
+    }),
+    [{ id: "in-ncert", name: "In NCERT" }],
+  );
+});

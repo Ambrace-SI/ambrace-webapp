@@ -90,7 +90,8 @@ export function useVivaSetup(
   );
 
   return {
-    catalog: chaptersState === "failed" ? ("failed" as const) : catalog,
+    /** The class's subject list only: one subject failing leaves the rest usable. */
+    catalog,
     /** Whether the chosen subject's chapters are still on their way. */
     chaptersLoading: chaptersState === "loading",
     chaptersFailed: chaptersState === "failed",

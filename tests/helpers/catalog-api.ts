@@ -58,7 +58,11 @@ export function subjectDetail(
             id: chapter.id,
             name: chapter.name,
             number: index + 1,
-            topics: chapter.topics.map(({ id, name }) => ({ id, name })),
+            topics: chapter.topics.map(({ id, name }) => ({
+              id,
+              name,
+              tracks: ["ncert"],
+            })),
           })),
         },
       ],

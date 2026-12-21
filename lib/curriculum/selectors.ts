@@ -24,6 +24,21 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key"> & {
 };
 
 const PREFIX = "ambrace:catalog:";
+/** The only track the web app asks for; the backend refuses a topic outside it. */
+const TRACK = "ncert";
+
+const named = (entry: unknown): entry is { id: string; name: string } => {
+  const { id, name } = (entry ?? {}) as { id?: unknown; name?: unknown };
+  return typeof id === "string" && typeof name === "string";
+};
+
+/** What the browser kept can be cut short or edited: check before trusting it. */
+const isChapterList = (value: unknown): value is CurriculumChapter[] =>
+  Array.isArray(value) &&
+  value.every((chapter: { topics?: unknown } | null) => {
+    const topics = chapter?.topics;
+    return named(chapter) && Array.isArray(topics) && topics.every(named);
+  });
 const subjectKey = (version: string, classLevel: number, subjectId: string) =>
   `${PREFIX}${version}:${classLevel}:${subjectId}`;
 
@@ -58,7 +73,7 @@ export function createCatalog(
     try {
       const saved = store()?.getItem(key);
       const parsed: unknown = saved ? JSON.parse(saved) : null;
-      return Array.isArray(parsed) ? (parsed as CurriculumChapter[]) : null;
+      return isChapterList(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -72,7 +87,10 @@ export function createCatalog(
       const stale: string[] = [];
       for (let index = 0; index < storage.length; index++) {
         const name = storage.key(index);
-        if (name?.startsWith(PREFIX) && !name.startsWith(PREFIX + version))
+        if (
+          name?.startsWith(PREFIX) &&
+          !name.startsWith(`${PREFIX}${version}:`)
+        )
           stale.push(name);
       }
       stale.forEach((name) => storage.removeItem(name));
@@ -132,7 +150,9 @@ export function createCatalog(
           book.chapters.map(({ id, name, topics }) => ({
             id,
             name,
-            topics: topics.map((topic) => ({ id: topic.id, name: topic.name })),
+            topics: topics
+              .filter((topic) => topic.tracks.includes(TRACK))
+              .map((topic) => ({ id: topic.id, name: topic.name })),
           })),
         );
         // Filed under the version the server answered with, so a release

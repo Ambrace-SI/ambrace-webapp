@@ -20,7 +20,7 @@ export type SubjectDetail = {
         id: string;
         name: string;
         number: number;
-        topics: { id: string; name: string }[];
+        topics: { id: string; name: string; tracks: string[] }[];
       }[];
     }[];
   };

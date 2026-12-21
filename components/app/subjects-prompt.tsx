@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
+import { useSettingsSection } from "@/lib/hooks/use-settings-window";
 import {
   draftFromProfile,
   toProfileUpdate,
@@ -44,8 +45,8 @@ export function rememberSubjectsAsked() {
  * asked during onboarding instead, so this is for those who joined before the
  * question existed. It is optional:
  * Skip keeps every subject on offer, and the list can be set or changed later
- * in Settings. It waits until the phone number has been given, so the two
- * questions never arrive on top of each other.
+ * in Settings. It waits until the phone number has been given, and while
+ * Settings is open, so two windows never arrive on top of each other.
  */
 export function SubjectsPrompt() {
   const { data: me } = useMe();
@@ -53,11 +54,13 @@ export function SubjectsPrompt() {
   const [answered, setAnswered] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
+  const settingsOpen = useSettingsSection() !== null;
 
   const profile = me?.profile;
   const subjects = me?.curriculum?.subjects ?? [];
   const wanted =
     !answered &&
+    !settingsOpen &&
     profile?.account_type === "student" &&
     Boolean(profile.phone_number) &&
     !profile.subject_ids?.length &&
@@ -73,12 +76,13 @@ export function SubjectsPrompt() {
   async function submit() {
     setFailed(false);
     try {
-      await save.mutateAsync({
-        ...toProfileUpdate(draftFromProfile(profile!), {
-          includeOptional: true,
-        }),
-        subject_ids: chosen,
+      const request = toProfileUpdate(draftFromProfile(profile!), {
+        includeOptional: true,
       });
+      // The language can be changed on the phone while this page is open, so
+      // it is left out and the server keeps the saved one (as in Settings).
+      delete request.preferred_language;
+      await save.mutateAsync({ ...request, subject_ids: chosen });
       close();
     } catch {
       setFailed(true);
