@@ -441,37 +441,40 @@ function ChapterList({
       <Input
         aria-label="Find a chapter"
         placeholder="Find a chapter"
-        // Pinned while the chapters scroll under it, so it is always at hand.
-        className="sticky top-0 z-10 h-11 shrink-0 bg-background px-3 md:text-base"
+        className="h-11 shrink-0 px-3 md:text-base"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <OptionList legend="Chapter">
-        {chapters.map(({ chapter, number }) => (
-          <Option
-            key={chapter.id}
-            type="radio"
-            checked={setup.chosen?.chapterId === chapter.id}
-            onChange={() =>
-              setup.select({ type: "chapter", value: chapter.id })
-            }
-            onPick={onPick}
-          >
-            <span
-              className="label-mono w-5 shrink-0 opacity-60"
-              aria-hidden="true"
+      {/* Only the list scrolls, below the box: the box is see-through glass,
+          so chapters passing behind it would show through. */}
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <OptionList legend="Chapter">
+          {chapters.map(({ chapter, number }) => (
+            <Option
+              key={chapter.id}
+              type="radio"
+              checked={setup.chosen?.chapterId === chapter.id}
+              onChange={() =>
+                setup.select({ type: "chapter", value: chapter.id })
+              }
+              onPick={onPick}
             >
-              {number}
-            </span>
-            <span>{chapter.name}</span>
-          </Option>
-        ))}
-      </OptionList>
-      {chapters.length === 0 ? (
-        <p className="px-3 py-2 text-muted-foreground">
-          No chapter matches that.
-        </p>
-      ) : null}
+              <span
+                className="label-mono w-5 shrink-0 opacity-60"
+                aria-hidden="true"
+              >
+                {number}
+              </span>
+              <span>{chapter.name}</span>
+            </Option>
+          ))}
+        </OptionList>
+        {chapters.length === 0 ? (
+          <p className="px-3 py-2 text-muted-foreground">
+            No chapter matches that.
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }
