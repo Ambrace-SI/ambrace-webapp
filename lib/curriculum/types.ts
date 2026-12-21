@@ -18,7 +18,6 @@ export interface CurriculumSubject {
 }
 /**
  * What a viva covers, with names, as the backend stores and returns it.
- * One chapter may carry topics; several chapters are always whole chapters.
  * The webapp builds one from the catalog to show the choice and sends only
  * its IDs (see toScope): the backend supplies every name itself.
  */

@@ -94,13 +94,12 @@ export function AssignViva() {
           Set a viva
         </h1>
         <p className="max-w-lg text-muted-foreground">
-          Pick one{" "}
+          Pick a{" "}
           {group.class_level === null
             ? "chapter"
-            : `Class ${group.class_level} chapter`}{" "}
-          and narrow it to topics if you want, or pick several chapters.
-          Everyone in {group.name} sees it on their home page and takes it when
-          they are ready.
+            : `Class ${group.class_level} chapter`}
+          , and topics if you want to narrow it. Everyone in {group.name} sees
+          it on their home page and takes it when they are ready.
         </p>
       </header>
 
@@ -150,7 +149,6 @@ function AssignForm({
         class_level: selection.class_level,
         subject_id: selection.subject_id,
         chapter_id: chapter.id,
-        chapter_count: selection.chapters.length,
         topic_count: chapter.topics.length,
         has_due_date: Boolean(dueOn),
       });

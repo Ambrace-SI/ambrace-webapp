@@ -118,7 +118,6 @@ export type ProductEvents = {
     class_level: number;
     subject_id: string;
     chapter_id: string;
-    chapter_count: number;
     topic_count: number;
     has_due_date: boolean;
   };
@@ -154,8 +153,6 @@ export type VivaChoiceProperties = {
   subject: string;
   chapter_id: string;
   chapter: string;
-  /** How many chapters the viva covers; the two fields above name the first. */
-  chapter_count: number;
   /** How many topics were picked; 0 means the whole chapter. */
   topic_count: number;
   voice: string;

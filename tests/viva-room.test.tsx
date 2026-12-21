@@ -270,7 +270,7 @@ describe("starting a viva", () => {
     expect(startVivaSession.mock.calls[0][0]).toMatchObject({
       student_name: "Asha Rao",
       class_level: "9",
-      topic: "Science: Cell",
+      topic: "Cell",
       voice_name: "Puck",
       session_type: "viva",
       // IDs only: the server names the chapter from its own catalog.
@@ -607,7 +607,6 @@ describe("what analytics is told", () => {
     subject: "Science",
     chapter_id: "cell",
     chapter: "Cell",
-    chapter_count: 1,
     topic_count: 0,
     voice: "Puck",
     language: "en" as const,

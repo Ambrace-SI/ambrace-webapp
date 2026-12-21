@@ -82,14 +82,13 @@ async function chooseSubject(
   await actor.click(screen.getByRole("radio", { name }));
 }
 
-/** Tick one chapter in the open list, then close the list. */
+/** Choose one chapter in the open list, which then closes. */
 async function pickChapter(
   actor: ReturnType<typeof userEvent.setup>,
   name: RegExp,
 ) {
   const chapters = await screen.findByRole("group", { name: "Chapter" });
-  await actor.click(await within(chapters).findByRole("checkbox", { name }));
-  await actor.click(screen.getByRole("button", { name: "Done" }));
+  await actor.click(await within(chapters).findByRole("radio", { name }));
 }
 
 async function chooseCellChapter(actor: ReturnType<typeof userEvent.setup>) {
@@ -200,7 +199,7 @@ describe("what the student is and is not asked", () => {
     expect(chapterChoice().disabled).toBe(false);
     expect(topicsChoice().disabled).toBe(true);
     expect(screen.getByRole("status").textContent).toBe(
-      "Now choose a chapter, or several.",
+      "Now choose a chapter.",
     );
 
     await pickChapter(actor, /Cell: The Building Block of Life/);
@@ -254,11 +253,11 @@ describe("what the student is and is not asked", () => {
     await actor.type(screen.getByLabelText("Find a chapter"), "cell");
 
     const chapters = within(screen.getByRole("group", { name: "Chapter" }));
-    expect(chapters.getAllByRole("checkbox")).toHaveLength(1);
+    expect(chapters.getAllByRole("radio")).toHaveLength(1);
 
     await actor.clear(screen.getByLabelText("Find a chapter"));
     await actor.type(screen.getByLabelText("Find a chapter"), "zzz");
-    expect(chapters.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(chapters.queryAllByRole("radio")).toHaveLength(0);
     expect(screen.getByText("No chapter matches that.")).toBeTruthy();
   });
 
@@ -280,7 +279,7 @@ describe("what the student is and is not asked", () => {
 
     await chooseSubject(actor, "Mathematics");
 
-    expect(chapterChoice().textContent).toMatch(/Choose chapters/);
+    expect(chapterChoice().textContent).toMatch(/Choose a chapter/);
     expect(topicsChoice().disabled).toBe(true);
     expect(startButton().disabled).toBe(true);
   });
@@ -565,50 +564,25 @@ describe("more than one chapter", () => {
     return within(await screen.findByRole("group", { name: "Chapter" }));
   }
 
-  test("several chapters are examined whole, so topics cannot be picked", async () => {
+  test("one chapter at a time: choosing another replaces the first", async () => {
     const actor = user();
     const chapters = await openChapters(actor);
+    expect(chapters.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText("All chapters")).toBeNull();
 
     await actor.click(
-      await chapters.findByRole("checkbox", { name: /Tissues in Action/ }),
+      await chapters.findByRole("radio", { name: /Tissues in Action/ }),
     );
-    await actor.click(
-      chapters.getByRole("checkbox", { name: /Cell: The Building Block/ }),
-    );
-    await actor.click(screen.getByRole("button", { name: "Done" }));
-
-    expect(chapterChoice().textContent).toMatch(/2 chapters/);
-    expect(topicsChoice().textContent).toMatch(/Whole chapters/);
-    expect(topicsChoice().disabled).toBe(true);
-    expect(screen.getByText("2 chapters. Ready when you are.")).toBeTruthy();
-
-    await actor.click(startButton());
-
-    // Book order, whatever order they were ticked in.
-    expect(
-      onStart.mock.calls[0][0].selection.chapters.map((ch) => ch.name),
-    ).toEqual(["Cell: The Building Block of Life", "Tissues in Action"]);
-  });
-
-  test("all chapters is one tick, and a second tick clears it", async () => {
-    const actor = user();
-    const chapters = await openChapters(actor);
-    const all = await chapters.findByRole("checkbox", { name: "All chapters" });
-
-    await actor.click(all);
-    await actor.click(screen.getByRole("button", { name: "Done" }));
-    expect(chapterChoice().textContent).toMatch(/All chapters/);
-    expect(startButton().disabled).toBe(false);
-
     await actor.click(chapterChoice());
     await actor.click(
-      await screen.findByRole("checkbox", { name: "All chapters" }),
+      await screen.findByRole("radio", { name: /Cell: The Building Block/ }),
     );
+
+    expect(chapterChoice().textContent).toMatch(/Cell: The Building Block/);
+    await actor.click(startButton());
     expect(
-      (screen.getByRole("button", { name: "Done" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-    expect(startButton().disabled).toBe(true);
+      onStart.mock.calls[0][0].selection.chapters.map((ch) => ch.name),
+    ).toEqual(["Cell: The Building Block of Life"]);
   });
 });
 
@@ -650,7 +624,7 @@ describe("while a subject's chapters are on their way", () => {
 
     expect(await screen.findByText("Loading chapters…")).toBeTruthy();
     expect(screen.queryByText("No chapter matches that.")).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "All chapters" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Cell: The/ })).toBeNull();
     arrive();
     load.mockRestore();
   });
@@ -671,7 +645,7 @@ describe("while a subject's chapters are on their way", () => {
     );
 
     expect(
-      await screen.findByRole("checkbox", {
+      await screen.findByRole("radio", {
         name: /Cell: The Building Block of Life/,
       }),
     ).toBeTruthy();

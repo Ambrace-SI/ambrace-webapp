@@ -7,13 +7,11 @@ import { createCatalog, curriculum } from "../lib/curriculum/selectors";
 import {
   ENTIRE_CHAPTER,
   canStartViva,
-  chapterLabel,
   getCurriculumSelection,
   getSelectionView,
   initialSelection,
   mapVivaRequest,
   selectionReducer,
-  toScope,
   type CurriculumSelectionState,
 } from "../lib/curriculum/selection";
 import {
@@ -67,29 +65,20 @@ test("subjects and chapters are scoped to their class and subject", () => {
   );
 });
 
-test("chapters are ticked and unticked, and unknown ones are ignored", () => {
+test("choosing a chapter replaces the one before, and unknown ones are ignored", () => {
   const [first, second] = chapters();
   let state = tick(empty(), second.id);
   state = tick(state, first.id);
-  // Book order, whatever order they were ticked in.
   assert.deepEqual(
     state.chapters.map((ch) => ch.chapterId),
-    [first.id, second.id],
+    [first.id],
   );
   assert.equal(tick(state, "missing"), state);
-  assert.deepEqual(tick(tick(state, first.id), second.id).chapters, []);
+  // Choosing the same chapter again keeps it, and its topics.
+  assert.equal(tick(state, first.id), state);
 });
 
-test("all chapters ticks everything, and again clears it", () => {
-  const all = selectionReducer(one(), { type: "all-chapters" });
-  assert.equal(all.chapters.length, chapters().length);
-  assert.deepEqual(
-    selectionReducer(all, { type: "all-chapters" }).chapters,
-    [],
-  );
-});
-
-test("topics narrow one chapter and are dropped when a second is ticked", () => {
+test("topics narrow the chapter and are dropped when another is chosen", () => {
   const chapter = chapters().find((ch) => ch.topics.length)!;
   const topic = chapter.topics[0];
   let state = tick(empty(), chapter.id);
@@ -107,18 +96,10 @@ test("topics narrow one chapter and are dropped when a second is ticked", () => 
   assert.deepEqual(state.chapters[0].customTopics, ["My own idea"]);
 
   const other = chapters().find((ch) => ch.id !== chapter.id)!;
-  const wide = tick(state, other.id);
-  assert.ok(wide.chapters.every((ch) => !ch.topicIds.length));
-  assert.ok(wide.chapters.every((ch) => !ch.customTopics.length));
-  // With several chapters there is nothing to narrow.
-  assert.equal(
-    selectionReducer(wide, {
-      type: "topic",
-      chapterId: chapter.id,
-      value: topic.id,
-    }),
-    wide,
-  );
+  const moved = tick(state, other.id);
+  assert.deepEqual(moved.chapters, [
+    { chapterId: other.id, topicIds: [], customTopics: [] },
+  ]);
 });
 
 test("custom topics deduplicate, match presets, can be removed, and whole chapter clears all", () => {
@@ -178,11 +159,8 @@ test("stale, duplicated or invalid selections cannot start", () => {
       ...SCIENCE,
       chapters: [{ ...whole(first.id), customTopics: ["a\nb"] }],
     },
-    // Topics with several chapters.
-    {
-      ...SCIENCE,
-      chapters: [{ ...whole(first.id), customTopics: ["x"] }, whole(second.id)],
-    },
+    // One chapter at a time.
+    { ...SCIENCE, chapters: [whole(first.id), whole(second.id)] },
   ])
     assert.equal(getCurriculumSelection(bad), null);
   assert.equal(canStartViva(one(), "Asha"), true);
@@ -202,7 +180,6 @@ test("the request carries IDs only, with the student's own topics as text", () =
     },
   });
   const selection = getCurriculumSelection(state)!;
-  assert.equal(chapterLabel(selection), chapter.name);
   const request = mapVivaRequest(" Asha ", "Kore", selection, "hi");
 
   assert.deepEqual(request.curriculum_scope, {
@@ -219,26 +196,6 @@ test("the request carries IDs only, with the student's own topics as text", () =
   assert.equal(request.student_name, "Asha");
   assert.equal(request.class_level, "7");
   assert.equal(request.language, "hi");
-});
-
-test("several chapters are sent whole, in book order", () => {
-  const [first, second, third] = chapters();
-  const state = tick(tick(tick(empty(), third.id), first.id), second.id);
-  const selection = getCurriculumSelection(state)!;
-
-  assert.equal(chapterLabel(selection), "3 chapters");
-  assert.deepEqual(toScope(selection), {
-    subject_id: "science",
-    chapters: [first, second, third].map((ch) => ({
-      id: ch.id,
-      topic_ids: [],
-      custom_topics: [],
-    })),
-  });
-  assert.match(
-    mapVivaRequest("Asha", "Kore", selection, "en").topic,
-    /: 3 chapters$/,
-  );
 });
 
 test("a class handed over with the profile needs no request", async () => {

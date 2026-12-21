@@ -100,12 +100,8 @@ export function useVivaSetup(
     subjects: mine.length ? mine : view.subjects,
     subject: view.subject,
     chapters: view.chapters,
-    /** Every ticked chapter, in book order. */
-    chosenChapters: view.selectedChapters,
-    /** The chapter, when exactly one is ticked: only then can topics narrow it. */
-    chapter:
-      view.selectedChapters.length === 1 ? view.selectedChapters[0] : undefined,
-    chosen: selection.chapters.length === 1 ? selection.chapters[0] : undefined,
+    chapter: view.selectedChapters[0],
+    chosen: selection.chapters[0],
     /** The finished choice, or null until a subject and a chapter are picked. */
     resolved:
       catalog === "ready" && chaptersState === "ready"

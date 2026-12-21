@@ -289,11 +289,10 @@ describe("setting a viva", () => {
     await user.click(subject);
     await user.click(screen.getByRole("radio", { name: "Science" }));
     await user.click(
-      await screen.findByRole("checkbox", {
+      await screen.findByRole("radio", {
         name: /Cell: The Building Block of Life/,
       }),
     );
-    await user.click(screen.getByRole("button", { name: "Done" }));
   }
 
   test("uses the student's picker for the group's class, then returns to the group", async () => {
