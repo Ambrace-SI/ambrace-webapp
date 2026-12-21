@@ -2,11 +2,17 @@
  * TypeScript type definitions for the Viva Examination System
  */
 
-import type { CurriculumSelection } from "../lib/curriculum/types";
+import type {
+  CurriculumScope,
+  CurriculumSelection,
+} from "../lib/curriculum/types";
 import type { VivaLanguage } from "./profile";
 
 /** Backend start payload: the resolved selection defines scope; topic is the readable session label. */
 export interface VivaStartRequest {
+  /** What the viva covers, as catalog IDs. */
+  curriculum_scope?: CurriculumScope;
+  /** The older shape, with names from the app; kept for reading old records. */
   curriculum_selection?: CurriculumSelection;
   student_name: string;
   // Note: user_id removed - now extracted from JWT on server-side

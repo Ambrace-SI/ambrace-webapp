@@ -469,6 +469,65 @@ test("a new WhatsApp number is saved in international form", async () => {
   expect(saveProfile.mock.calls[0][0].phone_number).toBe("+447400123456");
 });
 
+describe("my subjects", () => {
+  const WITH_SUBJECTS: Me = {
+    ...ME,
+    profile: { ...ME.profile!, subject_ids: ["science"] },
+    curriculum: {
+      catalog_version: "v1",
+      subjects: [
+        { id: "mathematics", name: "Mathematics", streams: [] },
+        { id: "science", name: "Science", streams: [] },
+      ],
+    },
+  };
+
+  test("the row shows how many are chosen, and saving sends the new list", async () => {
+    renderSettings("profile", WITH_SUBJECTS);
+    expect(within(row("My subjects")).getByText("1 chosen")).toBeTruthy();
+
+    await press("Edit my subjects");
+    await user().click(screen.getByRole("checkbox", { name: "Mathematics" }));
+    await press("Save");
+
+    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
+    expect(saveProfile.mock.calls[0][0].subject_ids).toEqual([
+      "mathematics",
+      "science",
+    ]);
+  });
+
+  test("unticking everything clears the list, so every subject is offered", async () => {
+    renderSettings("profile", WITH_SUBJECTS);
+
+    await press("Edit my subjects");
+    await user().click(screen.getByRole("checkbox", { name: "Science" }));
+    await press("Save");
+
+    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
+    expect(saveProfile.mock.calls[0][0].subject_ids).toEqual([]);
+  });
+
+  test("other rows leave the subjects out, so the server keeps or clears them", async () => {
+    renderSettings("profile", WITH_SUBJECTS);
+
+    await press("Edit name");
+    await user().type(screen.getByLabelText("Name"), " K");
+    await press("Save");
+
+    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
+    expect(saveProfile.mock.calls[0][0]).not.toHaveProperty("subject_ids");
+  });
+
+  test("a teacher has no such row", () => {
+    renderSettings("profile", {
+      ...ME,
+      profile: { ...ME.profile!, account_type: "teacher", class_level: null },
+    });
+    expect(screen.queryByText("My subjects")).toBeNull();
+  });
+});
+
 describe("changing a detail", () => {
   const nameField = () => screen.getByLabelText("Name") as HTMLInputElement;
 

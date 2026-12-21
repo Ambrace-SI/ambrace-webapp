@@ -19,7 +19,7 @@ import { abandonViva, startVivaSession } from "@/lib/api/axios";
 import { useWholeScreen } from "@/lib/app/whole-screen";
 import { startAssignment } from "@/lib/groups/api";
 import { ASSIGNED_KEY } from "@/lib/groups/use-groups";
-import { mapVivaRequest } from "@/lib/curriculum/selection";
+import { chapterLabel, mapVivaRequest } from "@/lib/curriculum/selection";
 import { HISTORY_KEY } from "@/lib/hooks/use-history";
 import { useMe } from "@/lib/hooks/use-me";
 import { useVivaSession } from "@/lib/hooks/useVivaSession";
@@ -193,6 +193,7 @@ export function VivaRoom() {
       subject: selection.subject_name,
       chapter_id: chapter.id,
       chapter: chapter.name,
+      chapter_count: selection.chapters.length,
       topic_count: chapter.topics.length,
       voice: voiceName,
       language,
@@ -228,7 +229,10 @@ export function VivaRoom() {
     try {
       tracking.current = trackViva(response.viva_session_id, choice);
       session.setSessionData(response);
-      setScope({ subject: selection.subject_name, chapter: chapter.name });
+      setScope({
+        subject: selection.subject_name,
+        chapter: chapterLabel(selection),
+      });
       // Asks for the microphone, then connects. Its own failures are shown
       // on the live screen, where the student now is.
       await session.initializeSession();
@@ -252,7 +256,10 @@ export function VivaRoom() {
 
   return (
     <VivaSetup
+      // A class changed in Settings starts a fresh choice for the new class.
+      key={profile.class_level}
       profile={profile}
+      catalog={me?.curriculum}
       starting={starting}
       error={startError}
       onStart={(choice) => void start(choice)}

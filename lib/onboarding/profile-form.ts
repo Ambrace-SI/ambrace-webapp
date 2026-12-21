@@ -52,6 +52,8 @@ export type ProfileDraft = {
   phoneNumber: string;
   classLevel: number | null;
   preferredLanguage: VivaLanguage;
+  /** The subjects a student studies; only the row that edits them sends them. */
+  subjectIds: string[];
   board: Board | null;
   schoolName: string;
   schoolAddress: string;
@@ -64,6 +66,7 @@ export const EMPTY_DRAFT: ProfileDraft = {
   phoneNumber: "",
   classLevel: null,
   preferredLanguage: DEFAULT_LANGUAGE,
+  subjectIds: [],
   board: null,
   schoolName: "",
   schoolAddress: "",
@@ -86,6 +89,7 @@ export function draftFromProfile(profile: Profile): ProfileDraft {
     ...phoneDraft(profile.phone_number),
     classLevel: profile.class_level,
     preferredLanguage: profile.preferred_language ?? DEFAULT_LANGUAGE,
+    subjectIds: profile.subject_ids ?? [],
     board: profile.board,
     schoolName: profile.school_name ?? "",
     schoolAddress: profile.school_address ?? "",

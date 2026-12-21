@@ -15,6 +15,7 @@ import { ChoiceBar } from "@/components/viva/choice-bar";
 import { track } from "@/lib/analytics/events";
 import { httpStatus } from "@/lib/api/errors";
 import { GROUP_ID_PARAM, TEACH_PATH, teachGroupPath } from "@/lib/auth/routes";
+import { toScope } from "@/lib/curriculum/selection";
 import { useCreateAssignment, useGroup } from "@/lib/groups/use-groups";
 import { useVivaSetup } from "@/lib/hooks/use-viva-setup";
 import type { GroupDetail } from "@/types/groups";
@@ -93,12 +94,13 @@ export function AssignViva() {
           Set a viva
         </h1>
         <p className="max-w-lg text-muted-foreground">
-          Pick a{" "}
+          Pick one{" "}
           {group.class_level === null
             ? "chapter"
-            : `Class ${group.class_level} chapter`}
-          , and topics if you want to narrow it. Everyone in {group.name} sees
-          it on their home page and takes it when they are ready.
+            : `Class ${group.class_level} chapter`}{" "}
+          and narrow it to topics if you want, or pick several chapters.
+          Everyone in {group.name} sees it on their home page and takes it when
+          they are ready.
         </p>
       </header>
 
@@ -140,7 +142,7 @@ function AssignForm({
     setFailed(undefined);
     try {
       await create.mutateAsync({
-        curriculum_selection: selection,
+        curriculum_scope: toScope(selection),
         due_on: dueOn || null,
       });
       const chapter = selection.chapters[0];
@@ -148,6 +150,7 @@ function AssignForm({
         class_level: selection.class_level,
         subject_id: selection.subject_id,
         chapter_id: chapter.id,
+        chapter_count: selection.chapters.length,
         topic_count: chapter.topics.length,
         has_due_date: Boolean(dueOn),
       });
@@ -181,7 +184,16 @@ function AssignForm({
       {failed ? <FormMessage tone="error">{failed}</FormMessage> : null}
       {setup.catalog === "failed" ? (
         <FormMessage tone="error">
-          We couldn&apos;t load the subjects for Class {classLevel}.
+          <p>We couldn&apos;t load the syllabus for Class {classLevel}.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            className="mt-3"
+            onClick={setup.retryCatalog}
+          >
+            Try again
+          </Button>
         </FormMessage>
       ) : null}
       <ChoiceBar

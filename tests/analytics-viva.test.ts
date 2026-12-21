@@ -42,6 +42,7 @@ const CHOICE = {
   subject: "Science",
   chapter_id: "cell",
   chapter: "Cell",
+  chapter_count: 1,
   topic_count: 0,
   voice: "Puck",
   language: "en" as const,

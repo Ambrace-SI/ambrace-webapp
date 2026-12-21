@@ -37,8 +37,10 @@ type Panel = "subject" | "chapter" | "topics";
  * from the bottom on a phone, where the thumb already is. A choice only opens
  * once the one before it is made, and picking a subject leads straight on to
  * its chapters, so the student is walked through without being asked to read
- * a form. Start is the only warm thing on the screen, and only once there is
- * something to start.
+ * a form. One chapter can be narrowed to topics; several chapters, or all of
+ * them, are examined whole and the examiner is given a spread across them.
+ * Start is the only warm thing on the screen, and only once there is something
+ * to start.
  */
 export function ChoiceBar({
   setup,
@@ -101,9 +103,13 @@ export function ChoiceBar({
 
       <Choice
         label="Chapter"
-        value={setup.chapter?.name ?? "Choose a chapter"}
-        placeholder={!setup.chapter}
-        disabled={!setup.subject || starting}
+        value={
+          setup.chaptersLoading
+            ? "Loading"
+            : chapterValue(setup.chosenChapters, setup.chapters.length)
+        }
+        placeholder={!setup.chosenChapters.length}
+        disabled={!setup.subject || setup.chaptersLoading || starting}
         className="md:min-w-0 md:flex-1"
         panelClassName="md:w-[28rem]"
         {...panel("chapter")}
@@ -116,12 +122,15 @@ export function ChoiceBar({
       <Choice
         label="Topics"
         value={
-          ownTopics === 0
-            ? "Whole chapter"
-            : ownTopics === 1
-              ? "1 topic"
-              : `${ownTopics} topics`
+          setup.chosenChapters.length > 1
+            ? "Whole chapters"
+            : ownTopics === 0
+              ? "Whole chapter"
+              : ownTopics === 1
+                ? "1 topic"
+                : `${ownTopics} topics`
         }
+        // Topics narrow one chapter; several chapters are examined whole.
         disabled={!setup.chapter || starting}
         className="md:w-44"
         panelClassName="md:w-[26rem]"
@@ -159,6 +168,13 @@ export function ChoiceBar({
       </Button>
     </div>
   );
+}
+
+/** What the Chapter choice shows: the chapter, or how many are ticked. */
+function chapterValue(chosen: readonly { name: string }[], total: number) {
+  if (chosen.length === 0) return "Choose chapters";
+  if (chosen.length === 1) return chosen[0].name;
+  return chosen.length === total ? "All chapters" : `${chosen.length} chapters`;
 }
 
 /** A hairline between choices on a laptop, between rows on a phone. */
@@ -395,7 +411,10 @@ function Option({
   );
 }
 
-/** The chapters of the chosen subject, with a box to find one by name. */
+/**
+ * The chapters of the chosen subject, with a box to find one by name. Any
+ * number can be ticked: one to go deep, several or all for a wider viva.
+ */
 function ChapterList({
   setup,
   onPick,
@@ -403,11 +422,35 @@ function ChapterList({
   setup: VivaSetup;
   onPick: () => void;
 }) {
+  const ticked = setup.selection.chapters;
   const [query, setQuery] = useState("");
   const wanted = query.trim().toLowerCase();
   const chapters = setup.chapters
     .map((chapter, index) => ({ chapter, number: index + 1 }))
     .filter(({ chapter }) => chapter.name.toLowerCase().includes(wanted));
+
+  // The list opens the moment a subject is picked, before its chapters have
+  // arrived: say so, rather than show a list that looks empty.
+  if (setup.chaptersLoading)
+    return (
+      <p role="status" className="px-3 py-4 text-muted-foreground">
+        Loading chapters…
+      </p>
+    );
+  if (setup.chaptersFailed)
+    return (
+      <div className="flex flex-col items-start gap-3 px-3 py-4">
+        <p>We couldn&apos;t load the chapters.</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="touch"
+          onClick={setup.retryCatalog}
+        >
+          Try again
+        </Button>
+      </div>
+    );
 
   return (
     <>
@@ -420,15 +463,26 @@ function ChapterList({
         onChange={(event) => setQuery(event.target.value)}
       />
       <OptionList legend="Chapter">
+        {wanted ? null : (
+          <Option
+            type="checkbox"
+            checked={
+              setup.chapters.length > 0 &&
+              ticked.length === setup.chapters.length
+            }
+            onChange={() => setup.select({ type: "all-chapters" })}
+          >
+            All chapters
+          </Option>
+        )}
         {chapters.map(({ chapter, number }) => (
           <Option
             key={chapter.id}
-            type="radio"
-            checked={setup.chosen?.chapterId === chapter.id}
+            type="checkbox"
+            checked={ticked.some((ch) => ch.chapterId === chapter.id)}
             onChange={() =>
               setup.select({ type: "chapter", value: chapter.id })
             }
-            onPick={onPick}
           >
             <span
               className="label-mono w-5 shrink-0 opacity-60"
@@ -445,6 +499,17 @@ function ChapterList({
           No chapter matches that.
         </p>
       ) : null}
+      <div className="sticky bottom-0 flex shrink-0 justify-end border-t border-border bg-popover pt-2 max-md:bg-background">
+        <Button
+          type="button"
+          size="touch"
+          className="px-4"
+          onClick={onPick}
+          disabled={ticked.length === 0}
+        >
+          Done
+        </Button>
+      </div>
     </>
   );
 }

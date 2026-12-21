@@ -3,6 +3,7 @@
 import { useRef, useState, type ComponentType } from "react";
 import { toast } from "sonner";
 
+import { SubjectPicker } from "@/components/app/subject-picker";
 import { ChoiceChips } from "@/components/forms/choice-chips";
 import { TextAreaField, TextField } from "@/components/forms/fields";
 import { PhoneField } from "@/components/forms/phone-field";
@@ -15,7 +16,7 @@ import {
 } from "@/components/settings/setting-rows";
 import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
 import { httpStatus, isSignedOutError } from "@/lib/api/errors";
-import { useSaveProfile } from "@/lib/hooks/use-me";
+import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
 import {
   NAME_MAX_LENGTH,
   formatPhone,
@@ -173,6 +174,19 @@ const DETAILS: Detail[] = [
     ),
   },
   {
+    key: "subjectIds",
+    studentsOnly: true,
+    label: "My subjects",
+    description:
+      "Home offers only these. With none chosen, it offers them all.",
+    shown: (profile) =>
+      profile.subject_ids?.length
+        ? `${profile.subject_ids.length} chosen`
+        : null,
+    whileEditing: "Untick everything to see every subject of your class again.",
+    Editor: SubjectsEditor,
+  },
+  {
     key: "preferredLanguage",
     studentsOnly: true,
     label: "Language",
@@ -250,6 +264,18 @@ const DETAILS: Detail[] = [
     ),
   },
 ];
+
+/** The subjects of the student's saved class, as their profile brought them. */
+function SubjectsEditor({ draft, update }: EditorProps) {
+  const subjects = useMe().data?.curriculum?.subjects ?? [];
+  return (
+    <SubjectPicker
+      subjects={subjects}
+      value={draft.subjectIds}
+      onChange={(subjectIds) => update({ subjectIds })}
+    />
+  );
+}
 
 /**
  * What the student told us about themselves, one row each.
@@ -394,11 +420,13 @@ function DetailEditor({
  * What one row's Save sends. The language can be changed on the phone while
  * this page is open, so only the Language row sends it. Every other row leaves
  * it out, and the server keeps the saved language rather than this page's
- * older copy.
+ * older copy. The subjects follow the same rule, which also lets the server
+ * clear them when the class changes.
  */
 function requestFor(draft: ProfileDraft, detail: Detail): ProfileUpdate {
   const request = toProfileUpdate(draft, { includeOptional: true });
   if (detail.key !== "preferredLanguage") delete request.preferred_language;
+  if (detail.key === "subjectIds") request.subject_ids = draft.subjectIds;
   return request;
 }
 

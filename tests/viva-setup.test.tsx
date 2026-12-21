@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+vi.mock("@/lib/api/curriculum", () => import("./helpers/catalog-api"));
+
 import { VivaSetup, type VivaChoice } from "@/components/viva/viva-setup";
 import { curriculum } from "@/lib/curriculum/selectors";
 import { useVivaStore } from "@/lib/store/viva-store";
@@ -80,13 +82,21 @@ async function chooseSubject(
   await actor.click(screen.getByRole("radio", { name }));
 }
 
+/** Tick one chapter in the open list, then close the list. */
+async function pickChapter(
+  actor: ReturnType<typeof userEvent.setup>,
+  name: RegExp,
+) {
+  const chapters = await screen.findByRole("group", { name: "Chapter" });
+  await actor.click(await within(chapters).findByRole("checkbox", { name }));
+  await actor.click(screen.getByRole("button", { name: "Done" }));
+}
+
 async function chooseCellChapter(actor: ReturnType<typeof userEvent.setup>) {
   await subjectsLoaded();
   await chooseSubject(actor, "Science");
   // Choosing a subject leads straight on to its chapters.
-  await actor.click(
-    screen.getByRole("radio", { name: /Cell: The Building Block of Life/ }),
-  );
+  await pickChapter(actor, /Cell: The Building Block of Life/);
 }
 
 beforeEach(() => {
@@ -136,9 +146,7 @@ describe("the welcome", () => {
       screen.getByText("Science it is. Which chapter shall we talk through?"),
     ).toBeTruthy();
 
-    await actor.click(
-      screen.getByRole("radio", { name: /Cell: The Building Block of Life/ }),
-    );
+    await pickChapter(actor, /Cell: The Building Block of Life/);
     expect(
       screen.getByText("Cell: The Building Block of Life. Ready when you are."),
     ).toBeTruthy();
@@ -192,12 +200,10 @@ describe("what the student is and is not asked", () => {
     expect(chapterChoice().disabled).toBe(false);
     expect(topicsChoice().disabled).toBe(true);
     expect(screen.getByRole("status").textContent).toBe(
-      "Now choose a chapter.",
+      "Now choose a chapter, or several.",
     );
 
-    await actor.click(
-      screen.getByRole("radio", { name: /Cell: The Building Block of Life/ }),
-    );
+    await pickChapter(actor, /Cell: The Building Block of Life/);
 
     expect(topicsChoice().disabled).toBe(false);
     expect(screen.getByRole("status").textContent).toMatch(/microphone/);
@@ -235,9 +241,7 @@ describe("what the student is and is not asked", () => {
     expect(screen.queryByRole("group", { name: "Subject" })).toBeNull();
     expect(screen.getByRole("group", { name: "Chapter" })).toBeTruthy();
 
-    await actor.click(
-      screen.getByRole("radio", { name: /Cell: The Building Block of Life/ }),
-    );
+    await pickChapter(actor, /Cell: The Building Block of Life/);
     expect(screen.queryByRole("group", { name: "Chapter" })).toBeNull();
   });
 
@@ -250,11 +254,11 @@ describe("what the student is and is not asked", () => {
     await actor.type(screen.getByLabelText("Find a chapter"), "cell");
 
     const chapters = within(screen.getByRole("group", { name: "Chapter" }));
-    expect(chapters.getAllByRole("radio")).toHaveLength(1);
+    expect(chapters.getAllByRole("checkbox")).toHaveLength(1);
 
     await actor.clear(screen.getByLabelText("Find a chapter"));
     await actor.type(screen.getByLabelText("Find a chapter"), "zzz");
-    expect(chapters.queryAllByRole("radio")).toHaveLength(0);
+    expect(chapters.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.getByText("No chapter matches that.")).toBeTruthy();
   });
 
@@ -276,7 +280,7 @@ describe("what the student is and is not asked", () => {
 
     await chooseSubject(actor, "Mathematics");
 
-    expect(chapterChoice().textContent).toMatch(/Choose a chapter/);
+    expect(chapterChoice().textContent).toMatch(/Choose chapters/);
     expect(topicsChoice().disabled).toBe(true);
     expect(startButton().disabled).toBe(true);
   });
@@ -533,7 +537,7 @@ describe("when the subject list will not load", () => {
 
   test("a class with no subjects says so instead of offering an empty list", async () => {
     vi.spyOn(curriculum, "loadClass").mockResolvedValue(undefined);
-    vi.spyOn(curriculum, "getSubjectCatalog").mockReturnValue([]);
+    vi.spyOn(curriculum, "getSubjects").mockReturnValue([]);
 
     renderSetup({ profile: { ...PROFILE, class_level: 11 } });
 
@@ -551,4 +555,143 @@ test("a recording of the welcome does not show the student's name or school", ()
     "Hello, Asha.",
   );
   expect(privateContentLeaks(document.body, ["Asha", "Hill View"])).toEqual([]);
+});
+
+describe("more than one chapter", () => {
+  async function openChapters(actor: ReturnType<typeof userEvent.setup>) {
+    renderSetup();
+    await subjectsLoaded();
+    await chooseSubject(actor, "Science");
+    return within(await screen.findByRole("group", { name: "Chapter" }));
+  }
+
+  test("several chapters are examined whole, so topics cannot be picked", async () => {
+    const actor = user();
+    const chapters = await openChapters(actor);
+
+    await actor.click(
+      await chapters.findByRole("checkbox", { name: /Tissues in Action/ }),
+    );
+    await actor.click(
+      chapters.getByRole("checkbox", { name: /Cell: The Building Block/ }),
+    );
+    await actor.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(chapterChoice().textContent).toMatch(/2 chapters/);
+    expect(topicsChoice().textContent).toMatch(/Whole chapters/);
+    expect(topicsChoice().disabled).toBe(true);
+    expect(screen.getByText("2 chapters. Ready when you are.")).toBeTruthy();
+
+    await actor.click(startButton());
+
+    // Book order, whatever order they were ticked in.
+    expect(
+      onStart.mock.calls[0][0].selection.chapters.map((ch) => ch.name),
+    ).toEqual(["Cell: The Building Block of Life", "Tissues in Action"]);
+  });
+
+  test("all chapters is one tick, and a second tick clears it", async () => {
+    const actor = user();
+    const chapters = await openChapters(actor);
+    const all = await chapters.findByRole("checkbox", { name: "All chapters" });
+
+    await actor.click(all);
+    await actor.click(screen.getByRole("button", { name: "Done" }));
+    expect(chapterChoice().textContent).toMatch(/All chapters/);
+    expect(startButton().disabled).toBe(false);
+
+    await actor.click(chapterChoice());
+    await actor.click(
+      await screen.findByRole("checkbox", { name: "All chapters" }),
+    );
+    expect(
+      (screen.getByRole("button", { name: "Done" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(startButton().disabled).toBe(true);
+  });
+});
+
+describe("my subjects", () => {
+  const offered = async () => {
+    await subjectsLoaded();
+    await user().click(subjectChoice());
+    return screen
+      .getAllByRole("radio")
+      .map((radio) => radio.parentElement?.textContent);
+  };
+
+  test("only the subjects the student studies are offered", async () => {
+    renderSetup({
+      profile: { ...PROFILE, subject_ids: ["science", "mathematics"] },
+    });
+    expect(await offered()).toEqual(["Mathematics", "Science"]);
+  });
+
+  test("a list that matches nothing offers every subject", async () => {
+    renderSetup({ profile: { ...PROFILE, subject_ids: ["left-the-catalog"] } });
+    expect((await offered()).length).toBeGreaterThan(5);
+  });
+});
+
+describe("while a subject's chapters are on their way", () => {
+  test("the open list says so instead of looking empty", async () => {
+    const actor = user();
+    let arrive: () => void = () => undefined;
+    const load = vi.spyOn(curriculum, "loadSubject").mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        arrive = resolve;
+      }),
+    );
+    renderSetup();
+    await subjectsLoaded();
+
+    await chooseSubject(actor, "Science");
+
+    expect(await screen.findByText("Loading chapters…")).toBeTruthy();
+    expect(screen.queryByText("No chapter matches that.")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "All chapters" })).toBeNull();
+    arrive();
+    load.mockRestore();
+  });
+
+  test("a failure is said in the list, and trying again brings the chapters", async () => {
+    const actor = user();
+    const load = vi
+      .spyOn(curriculum, "loadSubject")
+      .mockRejectedValueOnce(new Error("offline"));
+    renderSetup();
+    await subjectsLoaded();
+
+    await chooseSubject(actor, "Science");
+
+    const list = await screen.findByText("We couldn't load the chapters.");
+    await actor.click(
+      within(list.parentElement!).getByRole("button", { name: "Try again" }),
+    );
+
+    expect(
+      await screen.findByRole("checkbox", {
+        name: /Cell: The Building Block of Life/,
+      }),
+    ).toBeTruthy();
+    load.mockRestore();
+  });
+});
+
+test("a new catalog version arriving with the profile reloads the open subject", async () => {
+  const actor = user();
+  const { getClassSubjects } = await import("./helpers/catalog-api");
+  const known = await getClassSubjects(9);
+  const props = { profile: PROFILE, starting: false, error: null, onStart };
+  const { rerender } = render(<VivaSetup {...props} catalog={known} />);
+  await chooseCellChapter(actor);
+  const load = vi.spyOn(curriculum, "loadSubject");
+
+  rerender(
+    <VivaSetup {...props} catalog={{ ...known, catalog_version: "test-v2" }} />,
+  );
+
+  await waitFor(() => expect(load).toHaveBeenCalledWith(9, "science"));
+  load.mockRestore();
 });

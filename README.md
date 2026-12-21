@@ -76,7 +76,14 @@ Deliberate changes since Veenoe:
   language.
 
 Also ported from Veenoe but not checksummed: `lib/api/`, `lib/curriculum/`,
-`lib/analytics/posthog.ts`, `types/viva.ts` and `data/curriculum/`.
+`lib/analytics/posthog.ts` and `types/viva.ts`.
+
+The syllabus (subjects, chapters, topics) comes from the backend (AMBRACE-125):
+a student's subject list arrives with `GET /me`, and a subject's chapters are
+fetched once and kept in the browser under the catalog version
+(`lib/curriculum/selectors.ts`). `data/curriculum/` is the source the backend's
+catalog was first built from; the app no longer bundles it, and only the tests
+read it.
 
 ## Checks
 

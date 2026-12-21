@@ -15,11 +15,17 @@ import { AssignedList } from "@/components/viva/assigned-list";
 import { AssignedPanel } from "@/components/viva/assigned-panel";
 import { ChoiceBar } from "@/components/viva/choice-bar";
 import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
+import { chapterLabel } from "@/lib/curriculum/selection";
 import type { CurriculumSelection } from "@/lib/curriculum/types";
 import { useVivaSetup, type VivaSetup } from "@/lib/hooks/use-viva-setup";
 import { useVivaStore } from "@/lib/store/viva-store";
 import { cn } from "@/lib/utils";
-import { BOARD_LABELS, MIN_CLASS_LEVEL, type Profile } from "@/types/profile";
+import {
+  BOARD_LABELS,
+  MIN_CLASS_LEVEL,
+  type Me,
+  type Profile,
+} from "@/types/profile";
 import type { StudentAssignment } from "@/types/assignments";
 import { DEFAULT_VOICE } from "@/types/viva";
 
@@ -37,12 +43,15 @@ export type VivaChoice = { selection: CurriculumSelection; voiceName: string };
  */
 export function VivaSetup({
   profile,
+  catalog,
   starting,
   error,
   onStart,
   onStartAssigned,
 }: {
   profile: Profile;
+  /** The subjects of the student's class, as their profile brought them. */
+  catalog?: Me["curriculum"];
   starting: boolean;
   error: string | null;
   onStart: (choice: VivaChoice) => void;
@@ -51,7 +60,10 @@ export function VivaSetup({
 }) {
   // Only students reach this screen (the gate sends educators to /teach), and
   // a student's profile always has a class.
-  const setup = useVivaSetup(profile.class_level ?? MIN_CLASS_LEVEL);
+  const setup = useVivaSetup(profile.class_level ?? MIN_CLASS_LEVEL, {
+    known: catalog,
+    subjectIds: profile.subject_ids,
+  });
   const [allVivasOpen, setAllVivasOpen] = useState(false);
 
   function submit(event: SubmitEvent) {
@@ -153,7 +165,8 @@ function Greeting({ profile, line }: { profile: Profile; line: string }) {
 /** The line under the greeting answers what has been chosen so far. */
 function lineFor(setup: VivaSetup, starting: boolean): string {
   if (starting) return "Finding your examiner…";
-  if (setup.chapter) return `${setup.chapter.name}. Ready when you are.`;
+  if (setup.resolved)
+    return `${chapterLabel(setup.resolved)}. Ready when you are.`;
   if (setup.subject)
     return `${setup.subject.name} it is. Which chapter shall we talk through?`;
   return "How are you doing today?";
@@ -163,7 +176,9 @@ function lineFor(setup: VivaSetup, starting: boolean): string {
 function summaryOf(setup: VivaSetup): string {
   if (setup.catalog !== "ready") return "Getting your subjects ready.";
   if (!setup.subject) return "Choose a subject to begin.";
-  if (!setup.chapter) return "Now choose a chapter.";
+  if (!setup.chosenChapters.length) return "Now choose a chapter, or several.";
+  if (setup.chosenChapters.length > 1)
+    return "Your examiner will pick questions from across these chapters.";
   return "You'll speak with your examiner. Your browser will ask for the microphone.";
 }
 

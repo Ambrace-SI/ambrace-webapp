@@ -507,9 +507,11 @@ function EmptyState({
   );
 }
 
-/** The topics, or that it covers the whole chapter. */
+/** The topics, or that it covers the whole chapter, or how many chapters. */
 export function scopeLabel(assignment: Assignment): string {
-  const topics = assignment.curriculum_selection.chapters[0]?.topics ?? [];
+  const chapters = assignment.curriculum_selection.chapters;
+  if (chapters.length > 1) return `${chapters.length} chapters`;
+  const topics = chapters[0]?.topics ?? [];
   return topics.length
     ? topics.map((topic) => topic.name).join(", ")
     : "Whole chapter";

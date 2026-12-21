@@ -1,163 +1,178 @@
-/** Read class catalog chunks through parent-scoped, read-only selectors. */
-import manifest from "../../data/curriculum/manifest.json";
-import type {
-  CurriculumClass,
-  CurriculumSubject,
-  CurriculumChapter,
-  CurriculumTopic,
-  DifficultyLevel,
-} from "./types";
-
-const record = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const text = (v: unknown): v is string => typeof v === "string" && !!v.trim();
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const difficulty = (v: unknown): DifficultyLevel => (text(v) ? v : null);
-/** A subject without chapters stays visible in the catalog but cannot start a viva. */
-export const isSubjectAvailable = (subject: CurriculumSubject) =>
-  subject.chapters.length > 0;
-
 /**
- * Normalize an unknown catalog into safe dropdown choices once at creation.
- * Malformed entries are omitted rather than exposed as selectable values. Source
- * order is preserved; empty chapter/topic lists are valid. Missing difficulty
- * becomes null because no difficulty rating has been assigned yet.
+ * The curriculum catalog, read from the backend and kept on the device.
+ *
+ * A class's subject list arrives with the student's profile. A subject's
+ * chapters are fetched the first time it is opened and stored in the browser
+ * under the catalog version, so they are fetched again only after new
+ * content is released.
  */
-export function createCurriculumSelectors(data: unknown) {
-  const classes: CurriculumClass[] = (
-    record(data) ? list(data.classes) : []
-  ).flatMap((c) => {
-    if (
-      !record(c) ||
-      !text(c.id) ||
-      !Number.isInteger(c.classLevel) ||
-      Number(c.classLevel) < 5 ||
-      Number(c.classLevel) > 12
-    )
-      return [];
-    const subjects: CurriculumSubject[] = list(c.subjects).flatMap((s) => {
-      if (!record(s) || !text(s.id) || !text(s.name)) return [];
-      const chapters: CurriculumChapter[] = list(s.chapters).flatMap((ch) => {
-        if (!record(ch) || !text(ch.id) || !text(ch.name)) return [];
-        const topics: CurriculumTopic[] = list(ch.topics).flatMap((t) =>
-          record(t) && text(t.id) && text(t.name)
-            ? [
-                {
-                  id: t.id,
-                  name: t.name,
-                  difficultyLevel: difficulty(t.difficultyLevel),
-                },
-              ]
-            : [],
-        );
-        return [
-          {
-            id: ch.id,
-            name: ch.name,
-            difficultyLevel: difficulty(ch.difficultyLevel),
-            topics,
-          },
-        ];
-      });
-      return [{ id: s.id, name: s.name, chapters }];
-    });
-    return [{ id: c.id, classLevel: Number(c.classLevel), subjects }];
-  });
-  /** Include all subjects so missing chapter mappings are visible to the student. */
-  const getSubjectCatalog = (
-    classLevel: number,
-  ): readonly CurriculumSubject[] =>
-    classes.find((c) => c.classLevel === classLevel)?.subjects ?? [];
-  /** Only subjects with chapters can resolve into a session selection. */
-  const getSubjects = (classLevel: number) =>
-    getSubjectCatalog(classLevel).filter(isSubjectAvailable);
-  /** Resolve within the selected class and subject; an unknown parent yields no choices. */
-  const getChapters = ({
-    classLevel,
-    subjectId,
-  }: {
-    classLevel: number;
-    subjectId: string;
-  }) => getSubjects(classLevel).find((s) => s.id === subjectId)?.chapters ?? [];
-  /** Resolve within one chapter so similarly named topics in other chapters stay separate. */
-  const getTopics = (path: {
-    classLevel: number;
-    subjectId: string;
-    chapterId: string;
-  }) => getChapters(path).find((ch) => ch.id === path.chapterId)?.topics ?? [];
-  return {
-    getClassLevels: () => classes.map((c) => c.classLevel),
-    getSubjects,
-    getSubjectCatalog,
-    getChapters,
-    getTopics,
-  };
-}
-export const CATALOG_ID = manifest.catalog_id;
-export const CATALOG_VERSION = manifest.catalog_version;
+import {
+  getClassSubjects,
+  getSubject,
+  type SubjectOption,
+} from "../api/curriculum";
+import { CLASS_LEVELS } from "../../types/profile";
+import type { CurriculumChapter, CurriculumSubject } from "./types";
 
-const classLoaders: Record<number, () => Promise<{ default: unknown }>> = {
-  5: () => import("../../data/curriculum/class-5.json"),
-  6: () => import("../../data/curriculum/class-6.json"),
-  7: () => import("../../data/curriculum/class-7.json"),
-  8: () => import("../../data/curriculum/class-8.json"),
-  9: () => import("../../data/curriculum/class-9.json"),
-  10: () => import("../../data/curriculum/class-10.json"),
-  11: () => import("../../data/curriculum/class-11.json"),
-  12: () => import("../../data/curriculum/class-12.json"),
+type ClassCatalog = { version: string; subjects: CurriculumSubject[] };
+type CatalogApi = {
+  getClassSubjects: typeof getClassSubjects;
+  getSubject: typeof getSubject;
+};
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key"> & {
+  readonly length: number;
 };
 
-/** Cache class chunks independently; failed loads can be retried without a page reload. */
-export function createClassCatalogCache(
-  loaders: typeof classLoaders,
-  classLevels: readonly number[],
+const PREFIX = "ambrace:catalog:";
+const subjectKey = (version: string, classLevel: number, subjectId: string) =>
+  `${PREFIX}${version}:${classLevel}:${subjectId}`;
+
+/** Private browsing and full storage must never stop a viva from starting. */
+function browserStore(): Store | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function createCatalog(
+  api: CatalogApi,
+  store: () => Store | null = browserStore,
 ) {
-  const loaded = new Map<
-    number,
-    ReturnType<typeof createCurriculumSelectors>
-  >();
-  const pending = new Map<number, Promise<void>>();
-  const empty = createCurriculumSelectors(null);
-  const forClass = (classLevel: number) => loaded.get(classLevel) ?? empty;
-  return {
-    async loadClass(classLevel: number): Promise<void> {
-      if (loaded.has(classLevel)) return;
-      if (!classLevels.includes(classLevel) || !loaders[classLevel])
-        throw new Error("Unsupported class");
-      let request = pending.get(classLevel);
-      if (!request) {
-        request = loaders[classLevel]()
-          .then((module) => {
-            const selectors = createCurriculumSelectors(module.default);
-            if (
-              selectors.getClassLevels().length !== 1 ||
-              selectors.getClassLevels()[0] !== classLevel
-            )
-              throw new Error("Unexpected class catalog");
-            loaded.set(classLevel, selectors);
-          })
-          .finally(() => pending.delete(classLevel));
-        pending.set(classLevel, request);
+  const classes = new Map<number, ClassCatalog>();
+  const chapters = new Map<string, CurriculumChapter[]>();
+  const pending = new Map<string, Promise<void>>();
+
+  /** One request at a time per thing asked for; a failure can be retried. */
+  function once(key: string, work: () => Promise<void>) {
+    let request = pending.get(key);
+    if (!request) {
+      request = work().finally(() => pending.delete(key));
+      pending.set(key, request);
+    }
+    return request;
+  }
+
+  function read(key: string): CurriculumChapter[] | null {
+    try {
+      const saved = store()?.getItem(key);
+      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) ? (parsed as CurriculumChapter[]) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Keep what was fetched, and drop what an older catalog version left. */
+  function write(version: string, key: string, value: CurriculumChapter[]) {
+    try {
+      const storage = store();
+      if (!storage) return;
+      const stale: string[] = [];
+      for (let index = 0; index < storage.length; index++) {
+        const name = storage.key(index);
+        if (name?.startsWith(PREFIX) && !name.startsWith(PREFIX + version))
+          stale.push(name);
       }
-      await request;
+      stale.forEach((name) => storage.removeItem(name));
+      storage.setItem(key, JSON.stringify(value));
+    } catch {
+      // The copy in memory is enough for this visit.
+    }
+  }
+
+  function setClass(
+    classLevel: number,
+    version: string,
+    subjects: readonly SubjectOption[],
+  ) {
+    if (classes.get(classLevel)?.version === version) return;
+    classes.set(classLevel, {
+      version,
+      subjects: subjects.map(({ id, name, streams }) => ({
+        id,
+        name,
+        streams,
+      })),
+    });
+  }
+
+  const loadedKey = (classLevel: number, subjectId: string) => {
+    const version = classes.get(classLevel)?.version;
+    return version ? subjectKey(version, classLevel, subjectId) : null;
+  };
+
+  return {
+    /** The student's own class, as their profile brought it: no request. */
+    setClass,
+    /** A class nobody has handed us (a teacher's group): one small request. */
+    loadClass(classLevel: number): Promise<void> {
+      if (classes.has(classLevel)) return Promise.resolve();
+      if (!CLASS_LEVELS.includes(classLevel))
+        return Promise.reject(new Error("Unsupported class"));
+      return once(`class:${classLevel}`, async () => {
+        const fetched = await api.getClassSubjects(classLevel);
+        setClass(classLevel, fetched.catalog_version, fetched.subjects);
+      });
     },
-    getClassLevels: () => [...classLevels],
-    getSubjectCatalog: (classLevel: number) =>
-      forClass(classLevel).getSubjectCatalog(classLevel),
-    getSubjects: (classLevel: number) =>
-      forClass(classLevel).getSubjects(classLevel),
-    getChapters: (path: { classLevel: number; subjectId: string }) =>
-      forClass(path.classLevel).getChapters(path),
-    getTopics: (path: {
+    /** A subject's chapters: from memory, else this browser, else the server. */
+    loadSubject(classLevel: number, subjectId: string): Promise<void> {
+      const key = loadedKey(classLevel, subjectId);
+      if (!key) return Promise.reject(new Error("Class not loaded"));
+      if (chapters.has(key)) return Promise.resolve();
+      const saved = read(key);
+      if (saved) {
+        chapters.set(key, saved);
+        return Promise.resolve();
+      }
+      return once(key, async () => {
+        const fetched = await api.getSubject(classLevel, subjectId);
+        const list = fetched.subject.books.flatMap((book) =>
+          book.chapters.map(({ id, name, topics }) => ({
+            id,
+            name,
+            topics: topics.map((topic) => ({ id: topic.id, name: topic.name })),
+          })),
+        );
+        // Filed under the version the server answered with, so a release
+        // between the profile and this request cannot mislabel it.
+        const fetchedKey = subjectKey(
+          fetched.catalog_version,
+          classLevel,
+          subjectId,
+        );
+        chapters.set(key, list);
+        write(fetched.catalog_version, fetchedKey, list);
+      });
+    },
+    getClassLevels: (): number[] => [...CLASS_LEVELS],
+    getSubjects: (classLevel: number): readonly CurriculumSubject[] =>
+      classes.get(classLevel)?.subjects ?? [],
+    /** Empty until the subject has been loaded. */
+    getChapters({
+      classLevel,
+      subjectId,
+    }: {
+      classLevel: number;
+      subjectId: string;
+    }): readonly CurriculumChapter[] {
+      const key = loadedKey(classLevel, subjectId);
+      return (key && chapters.get(key)) || [];
+    },
+    getTopics(path: {
       classLevel: number;
       subjectId: string;
       chapterId: string;
-    }) => forClass(path.classLevel).getTopics(path),
+    }) {
+      return (
+        this.getChapters(path).find((ch) => ch.id === path.chapterId)?.topics ??
+        []
+      );
+    },
   };
 }
 
-/** Only the small manifest is eager; selecting a class loads its separate chunk. */
-export const curriculum = createClassCatalogCache(
-  classLoaders,
-  manifest.classLevels,
-);
+export type Catalog = ReturnType<typeof createCatalog>;
+
+export const curriculum = createCatalog({ getClassSubjects, getSubject });

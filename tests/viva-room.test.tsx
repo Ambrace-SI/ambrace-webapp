@@ -270,11 +270,18 @@ describe("starting a viva", () => {
     expect(startVivaSession.mock.calls[0][0]).toMatchObject({
       student_name: "Asha Rao",
       class_level: "9",
-      topic: "Cell",
+      topic: "Science: Cell",
       voice_name: "Puck",
       session_type: "viva",
-      curriculum_selection: SELECTION,
+      // IDs only: the server names the chapter from its own catalog.
+      curriculum_scope: {
+        subject_id: "science",
+        chapters: [{ id: "cell", topic_ids: [], custom_topics: [] }],
+      },
     });
+    expect(startVivaSession.mock.calls[0][0]).not.toHaveProperty(
+      "curriculum_selection",
+    );
   });
 
   test("shows that it is starting while the session is created", async () => {
@@ -600,6 +607,7 @@ describe("what analytics is told", () => {
     subject: "Science",
     chapter_id: "cell",
     chapter: "Cell",
+    chapter_count: 1,
     topic_count: 0,
     voice: "Puck",
     language: "en" as const,

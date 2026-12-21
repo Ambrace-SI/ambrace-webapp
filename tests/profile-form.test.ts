@@ -218,6 +218,7 @@ describe("a saved profile, opened for editing", () => {
       phoneNumber: "9876543210",
       classLevel: 9,
       preferredLanguage: "en",
+      subjectIds: [],
       board: "CBSE",
       schoolName: "DPS",
       schoolAddress: "12 MG Road",

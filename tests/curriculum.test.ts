@@ -1,483 +1,347 @@
 import assert from "node:assert/strict";
-import { beforeAll, test } from "vitest";
-import source from "../data/curriculum/ncert-cbse-2026-27.json";
+import { beforeAll, test, vi } from "vitest";
+
+vi.mock("../lib/api/curriculum", () => import("./helpers/catalog-api"));
+
+import { createCatalog, curriculum } from "../lib/curriculum/selectors";
 import {
-  curriculum,
-  createCurriculumSelectors,
-  createClassCatalogCache,
-  CATALOG_ID,
-  CATALOG_VERSION,
-} from "../lib/curriculum/selectors";
-import {
-  initialSelection,
-  selectionReducer,
+  ENTIRE_CHAPTER,
+  canStartViva,
+  chapterLabel,
   getCurriculumSelection,
   getSelectionView,
-  canStartViva,
+  initialSelection,
   mapVivaRequest,
-  ENTIRE_CHAPTER,
+  selectionReducer,
+  toScope,
+  type CurriculumSelectionState,
 } from "../lib/curriculum/selection";
-import type { CurriculumSelectionState } from "../lib/curriculum/selection";
+import {
+  TEST_CATALOG_VERSION,
+  classSubjects,
+  subjectDetail,
+} from "./helpers/catalog-api";
 
-// Tests explicitly preload all classes; the application loads only its chosen class.
+const SCIENCE = { classLevel: 7, subjectId: "science" };
+
 beforeAll(async () => {
-  await Promise.all(
-    curriculum.getClassLevels().map((level) => curriculum.loadClass(level)),
-  );
+  await curriculum.loadClass(7);
+  await curriculum.loadSubject(7, "science");
+  await curriculum.loadSubject(7, "mathematics");
 });
 
-const subject = createCurriculumSelectors(source)
-  .getSubjects(7)
-  .find((s) => s.id === "science")!;
-const chapters = subject.chapters.slice(1, 3);
-const selected = (): CurriculumSelectionState => ({
-  classLevel: 7,
-  subjectId: subject.id,
-  chapters: [{ chapterId: chapters[0].id, topicIds: [], customTopics: [] }],
-});
-const keys = (value: object) => Object.keys(value).sort();
+const chapters = () => curriculum.getChapters(SCIENCE);
+const empty = (): CurriculumSelectionState => ({ ...SCIENCE, chapters: [] });
+const tick = (state: CurriculumSelectionState, chapterId: string) =>
+  selectionReducer(state, { type: "chapter", value: chapterId });
+const one = () => tick(empty(), chapters()[1].id);
 
-test("all classes 5–12 keep their subjects in a minimal dataset", () => {
-  assert.deepEqual(curriculum.getClassLevels(), [5, 6, 7, 8, 9, 10, 11, 12]);
-  assert.deepEqual(keys(source), ["classes"]);
-  for (const c of source.classes) {
-    assert.deepEqual(keys(c), ["classLevel", "id", "subjects"]);
-    assert.equal(c.id, `class-${c.classLevel}`);
-    assert.equal(new Set(c.subjects.map((s) => s.id)).size, c.subjects.length);
-    assert.deepEqual(
-      curriculum.getSubjectCatalog(c.classLevel).map((s) => s.id),
-      c.subjects.map((s) => s.id),
-    );
-    for (const s of c.subjects) {
-      assert.deepEqual(keys(s), ["chapters", "id", "name"]);
-      assert.equal(
-        new Set(s.chapters.map((ch) => ch.id)).size,
-        s.chapters.length,
-      );
-      for (const ch of s.chapters) {
-        assert.deepEqual(keys(ch), ["difficultyLevel", "id", "name", "topics"]);
-        assert.ok(ch.name.trim());
-        assert.equal(ch.difficultyLevel, null);
-        assert.equal(
-          new Set(ch.topics.map((t) => t.id)).size,
-          ch.topics.length,
-        );
-        for (const t of ch.topics) {
-          assert.deepEqual(keys(t), ["difficultyLevel", "id", "name"]);
-          assert.equal(t.difficultyLevel, null);
-          assert.notEqual(t.id, ENTIRE_CHAPTER);
-          assert.ok(t.name.trim());
-        }
-        if (s.id.startsWith("english") || s.id.startsWith("hindi"))
-          assert.deepEqual(ch.topics, []);
-      }
-    }
-  }
-});
+/** A storage that behaves like the browser's, kept in memory. */
+function memoryStore() {
+  const items = new Map<string, string>();
+  return {
+    items,
+    get length() {
+      return items.size;
+    },
+    key: (index: number) => [...items.keys()][index] ?? null,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+}
 
-test("English and EVS expose lessons instead of broad units", () => {
-  assert.equal(
-    curriculum.getChapters({ classLevel: 5, subjectId: "english" }).length,
-    10,
-  );
-  assert.equal(
-    curriculum.getChapters({ classLevel: 6, subjectId: "english" }).length,
-    16,
-  );
-  assert.ok(
-    curriculum
-      .getChapters({ classLevel: 5, subjectId: "english" })
-      .some((ch) => ch.name === "Papa's Spectacles"),
-  );
-  assert.equal(
-    curriculum.getChapters({ classLevel: 5, subjectId: "the-world-around-us" })
-      .length,
-    10,
-  );
-  assert.ok(
-    curriculum
-      .getChapters({ classLevel: 7, subjectId: "mathematics" })
-      .some((ch) => ch.name === "Finding the Unknown"),
-  );
-  assert.ok(
-    curriculum
-      .getChapters({ classLevel: 12, subjectId: "accountancy" })
-      .some((ch) => ch.name === "Accounting Ratios"),
-  );
-});
-
-test("selectors scope chapters and topics to their parent and tolerate bad siblings", () => {
-  assert.deepEqual(curriculum.getSubjects(1), []);
+test("subjects and chapters are scoped to their class and subject", () => {
+  assert.ok(curriculum.getSubjects(7).some((s) => s.id === "science"));
+  assert.deepEqual(curriculum.getSubjects(8), []);
+  assert.ok(chapters().length > 3);
   assert.deepEqual(
-    curriculum.getChapters({ classLevel: 7, subjectId: "unknown" }),
+    curriculum.getChapters({ classLevel: 7, subjectId: "nope" }),
     [],
   );
+  const view = getSelectionView(one());
+  assert.equal(view.subject?.id, "science");
   assert.deepEqual(
-    curriculum.getTopics({
-      classLevel: 7,
-      subjectId: subject.id,
-      chapterId: "unknown",
-    }),
+    view.selectedChapters.map((ch) => ch.id),
+    [chapters()[1].id],
+  );
+});
+
+test("chapters are ticked and unticked, and unknown ones are ignored", () => {
+  const [first, second] = chapters();
+  let state = tick(empty(), second.id);
+  state = tick(state, first.id);
+  // Book order, whatever order they were ticked in.
+  assert.deepEqual(
+    state.chapters.map((ch) => ch.chapterId),
+    [first.id, second.id],
+  );
+  assert.equal(tick(state, "missing"), state);
+  assert.deepEqual(tick(tick(state, first.id), second.id).chapters, []);
+});
+
+test("all chapters ticks everything, and again clears it", () => {
+  const all = selectionReducer(one(), { type: "all-chapters" });
+  assert.equal(all.chapters.length, chapters().length);
+  assert.deepEqual(
+    selectionReducer(all, { type: "all-chapters" }).chapters,
     [],
   );
-  assert.deepEqual(createCurriculumSelectors(null).getClassLevels(), []);
-  const selectors = createCurriculumSelectors({
-    classes: [
-      null,
-      {
-        id: "class-7",
-        classLevel: 7,
-        subjects: [null, { ...subject, chapters: [null, ...subject.chapters] }],
-      },
-    ],
+});
+
+test("topics narrow one chapter and are dropped when a second is ticked", () => {
+  const chapter = chapters().find((ch) => ch.topics.length)!;
+  const topic = chapter.topics[0];
+  let state = tick(empty(), chapter.id);
+  state = selectionReducer(state, {
+    type: "topic",
+    chapterId: chapter.id,
+    value: topic.id,
   });
-  assert.deepEqual(selectors.getChapters(selected()), subject.chapters);
-});
-
-test("choosing a chapter replaces the previous choice and preserves a repeated choice", () => {
-  let state = selectionReducer(
-    { ...initialSelection, classLevel: 7 },
-    { type: "subject", value: subject.id },
-  );
-  assert.equal(getSelectionView(state).nextAction, "Choose a chapter");
-  state = selectionReducer(state, { type: "chapter", value: chapters[0].id });
-  assert.deepEqual(state, selected());
-  assert.equal(canStartViva(state, "Student"), true);
-  assert.equal(canStartViva(state, ""), false);
-  assert.equal(canStartViva(state, "   "), false);
-  assert.equal(getSelectionView(state).nextAction, "Ready when you are");
   state = selectionReducer(state, {
     type: "custom-topic",
-    chapterId: chapters[0].id,
-    value: "My topic",
+    chapterId: chapter.id,
+    value: "  My own idea ",
   });
-  assert.equal(
-    selectionReducer(state, { type: "chapter", value: chapters[0].id }),
-    state,
-  );
-  state = selectionReducer(state, { type: "chapter", value: chapters[1].id });
-  assert.deepEqual(state.chapters, [
-    { chapterId: chapters[1].id, topicIds: [], customTopics: [] },
-  ]);
-  assert.equal(getCurriculumSelection(state)?.chapters.length, 1);
-  assert.equal(
-    selectionReducer(state, { type: "chapter", value: "unknown" }),
-    state,
-  );
-});
+  assert.deepEqual(state.chapters[0].topicIds, [topic.id]);
+  assert.deepEqual(state.chapters[0].customTopics, ["My own idea"]);
 
-test("several topics stay scoped to their chapter", () => {
-  let state = selected();
-  for (const t of chapters[0].topics.slice(0, 2))
-    state = selectionReducer(state, {
+  const other = chapters().find((ch) => ch.id !== chapter.id)!;
+  const wide = tick(state, other.id);
+  assert.ok(wide.chapters.every((ch) => !ch.topicIds.length));
+  assert.ok(wide.chapters.every((ch) => !ch.customTopics.length));
+  // With several chapters there is nothing to narrow.
+  assert.equal(
+    selectionReducer(wide, {
       type: "topic",
-      chapterId: chapters[0].id,
-      value: t.id,
-    });
-  assert.equal(getCurriculumSelection(state)?.chapters[0].topics.length, 2);
-  state = selectionReducer(state, {
-    type: "topic",
-    chapterId: chapters[0].id,
-    value: chapters[0].topics[0].id,
-  });
-  assert.equal(state.chapters[0].topicIds.length, 1);
-  const before = state.chapters[0];
-  state = selectionReducer(state, {
-    type: "topic",
-    chapterId: chapters[0].id,
-    value: chapters[1].topics[0].id,
-  });
-  assert.deepEqual(state.chapters[0], before);
+      chapterId: chapter.id,
+      value: topic.id,
+    }),
+    wide,
+  );
 });
 
-test("custom topics coexist with preset topics, deduplicate and can be removed", () => {
-  let state = selected();
-  state = selectionReducer(state, {
-    type: "topic",
-    chapterId: chapters[0].id,
-    value: chapters[0].topics[0].id,
-  });
-  for (const value of [
-    "  Red cabbage indicator  ",
-    "Testing lemon juice",
-    "red cabbage indicator",
-    " ",
-    "x".repeat(101),
-    "line\nbreak",
-  ]) {
-    state = selectionReducer(state, {
+test("custom topics deduplicate, match presets, can be removed, and whole chapter clears all", () => {
+  const chapter = chapters().find((ch) => ch.topics.length)!;
+  const add = (state: CurriculumSelectionState, value: string) =>
+    selectionReducer(state, {
       type: "custom-topic",
-      chapterId: chapters[0].id,
+      chapterId: chapter.id,
       value,
     });
-  }
-  assert.deepEqual(state.chapters[0].customTopics, [
-    "Red cabbage indicator",
-    "Testing lemon juice",
-  ]);
-  const context = getCurriculumSelection(state)!;
-  assert.equal(context.chapters[0].topics.length, 3);
-  assert.deepEqual(context.chapters[0].topics[1], {
-    id: "custom-topic-1",
-    name: "Red cabbage indicator",
-  });
-  state = selectionReducer(state, {
-    type: "custom-topic",
-    chapterId: chapters[0].id,
-    value: chapters[0].topics[0].name.toUpperCase(),
-  });
-  assert.equal(state.chapters[0].topicIds.length, 1);
-  assert.equal(state.chapters[0].customTopics.length, 2);
+  let state = add(tick(empty(), chapter.id), "Extra");
+  assert.deepEqual(add(state, "extra"), state);
+  assert.deepEqual(add(state, "x".repeat(101)), state);
+  state = add(state, chapter.topics[0].name.toUpperCase());
+  assert.deepEqual(state.chapters[0].topicIds, [chapter.topics[0].id]);
   state = selectionReducer(state, {
     type: "remove-custom-topic",
-    chapterId: chapters[0].id,
-    value: "Testing lemon juice",
+    chapterId: chapter.id,
+    value: "Extra",
   });
-  assert.equal(state.chapters[0].customTopics.length, 1);
+  assert.deepEqual(state.chapters[0].customTopics, []);
   state = selectionReducer(state, {
     type: "topic",
-    chapterId: chapters[0].id,
+    chapterId: chapter.id,
     value: ENTIRE_CHAPTER,
   });
-  assert.deepEqual(state.chapters[0], {
-    chapterId: chapters[0].id,
-    topicIds: [],
-    customTopics: [],
-  });
+  assert.deepEqual(state.chapters[0].topicIds, []);
 });
 
-test("changing chapter, class or subject discards its descendants", () => {
-  const state = selectionReducer(selected(), {
-    type: "custom-topic",
-    chapterId: chapters[0].id,
-    value: "An indicator",
-  });
-  assert.deepEqual(selectionReducer(state, { type: "class", value: 8 }), {
-    ...initialSelection,
-    classLevel: 8,
-  });
+test("changing class or subject discards what was chosen under it", () => {
+  const state = one();
   assert.deepEqual(
     selectionReducer(state, { type: "subject", value: "mathematics" }).chapters,
     [],
   );
-  assert.equal(selectionReducer(state, { type: "class", value: 7 }), state);
-  assert.equal(
-    selectionReducer(state, { type: "subject", value: subject.id }),
-    state,
-  );
-  let removed = selectionReducer(state, {
-    type: "chapter",
-    value: chapters[1].id,
+  assert.deepEqual(selectionReducer(state, { type: "class", value: 8 }), {
+    ...initialSelection,
+    classLevel: 8,
   });
-  removed = selectionReducer(removed, {
-    type: "chapter",
-    value: chapters[0].id,
-  });
-  assert.deepEqual(
-    removed.chapters.find((ch) => ch.chapterId === chapters[0].id)
-      ?.customTopics,
-    [],
-  );
-});
-
-test("every mapped chapter starts without needing stored topics", () => {
-  for (const c of source.classes)
-    for (const s of curriculum.getSubjects(c.classLevel))
-      for (const ch of s.chapters) {
-        const state = {
-          classLevel: c.classLevel,
-          subjectId: s.id,
-          chapters: [{ chapterId: ch.id, topicIds: [], customTopics: [] }],
-        };
-        assert.equal(
-          canStartViva(state, "Student"),
-          true,
-          `${c.classLevel}/${s.id}/${ch.id}`,
-        );
-        assert.deepEqual(getCurriculumSelection(state)?.chapters[0].topics, []);
-      }
+  assert.equal(selectionReducer(state, { type: "class", value: 99 }), state);
 });
 
 test("stale, duplicated or invalid selections cannot start", () => {
-  assert.equal(canStartViva(initialSelection, "Student"), false);
-  assert.equal(canStartViva(selected(), ""), false);
-  assert.equal(canStartViva(selected(), "Student", true), false);
-  assert.equal(
-    getCurriculumSelection({ ...selected(), subjectId: "unknown" }),
-    null,
-  );
+  const [first, second] = chapters();
+  const whole = (chapterId: string) => ({
+    chapterId,
+    topicIds: [],
+    customTopics: [],
+  });
+  assert.equal(getCurriculumSelection(empty()), null);
   for (const bad of [
-    { chapterId: "unknown", topicIds: [], customTopics: [] },
-    { chapterId: chapters[0].id, topicIds: ["unknown"], customTopics: [] },
+    { ...SCIENCE, chapters: [whole("missing")] },
+    { ...SCIENCE, chapters: [whole(first.id), whole(first.id)] },
+    { ...SCIENCE, subjectId: "nope", chapters: [whole(first.id)] },
+    { ...SCIENCE, chapters: [{ ...whole(first.id), topicIds: ["missing"] }] },
     {
-      chapterId: chapters[0].id,
-      topicIds: [],
-      customTopics: ["x".repeat(101)],
+      ...SCIENCE,
+      chapters: [{ ...whole(first.id), customTopics: ["a\nb"] }],
     },
-    { chapterId: chapters[0].id, topicIds: [], customTopics: ["one", "ONE"] },
+    // Topics with several chapters.
+    {
+      ...SCIENCE,
+      chapters: [{ ...whole(first.id), customTopics: ["x"] }, whole(second.id)],
+    },
   ])
-    assert.equal(
-      getCurriculumSelection({ ...selected(), chapters: [bad] }),
-      null,
-    );
-  const state = selected();
-  assert.equal(
-    getCurriculumSelection({
-      ...state,
-      chapters: [
-        state.chapters[0],
-        { chapterId: chapters[1].id, topicIds: [], customTopics: [] },
-      ],
-    }),
-    null,
-  );
-  assert.equal(
-    getCurriculumSelection({
-      ...state,
-      chapters: [state.chapters[0], state.chapters[0]],
-    }),
-    null,
-  );
+    assert.equal(getCurriculumSelection(bad), null);
+  assert.equal(canStartViva(one(), "Asha"), true);
+  assert.equal(canStartViva(one(), "  "), false);
+  assert.equal(canStartViva(one(), "Asha", true), false);
 });
 
-test("request includes catalog identity and one chapter without difficulty", () => {
-  const state = selectionReducer(selected(), {
-    type: "custom-topic",
-    chapterId: chapters[0].id,
-    value: "Testing lemon juice",
-  });
-  const context = getCurriculumSelection(state)!;
-  const request = mapVivaRequest(" Student ", "Puck", context, "hinglish");
-  assert.equal(request.student_name, "Student");
-  assert.equal(request.voice_name, "Puck");
-  assert.equal(request.language, "hinglish");
-  assert.equal(request.class_level, "7");
-  assert.deepEqual(request.curriculum_selection, context);
-  assert.equal(request.topic, `${chapters[0].name}: Testing lemon juice`);
-  assert.deepEqual(keys(context), [
-    "catalog_id",
-    "catalog_version",
-    "chapters",
-    "class_level",
-    "subject_id",
-    "subject_name",
-  ]);
-  assert.ok(!JSON.stringify(context).includes("difficulty"));
-  assert.ok(!("classes" in request));
-});
-
-test("topic confirmation applies presets and custom topics together and rejects stale chapters", () => {
-  const state = selected();
-  let draft = selectionReducer(state, {
-    type: "topic",
-    chapterId: chapters[0].id,
-    value: chapters[0].topics[0].id,
-  });
-  draft = selectionReducer(draft, {
-    type: "custom-topic",
-    chapterId: chapters[0].id,
-    value: "My topic",
-  });
-  assert.deepEqual(state.chapters[0].topicIds, []);
-  assert.deepEqual(state.chapters[0].customTopics, []);
-  const confirmed = selectionReducer(state, {
+test("the request carries IDs only, with the student's own topics as text", () => {
+  const chapter = chapters().find((ch) => ch.topics.length)!;
+  let state = tick(empty(), chapter.id);
+  state = selectionReducer(state, {
     type: "topics",
-    value: draft.chapters[0],
-  });
-  assert.deepEqual(confirmed, draft);
-  assert.equal(getCurriculumSelection(confirmed)?.chapters[0].topics.length, 2);
-  assert.equal(
-    selectionReducer(state, {
-      type: "topics",
-      value: { ...draft.chapters[0], chapterId: chapters[1].id },
-    }),
-    state,
-  );
-  assert.equal(
-    selectionReducer(state, {
-      type: "topics",
-      value: { ...draft.chapters[0], topicIds: ["unknown"] },
-    }),
-    state,
-  );
-  assert.deepEqual(
-    selectionReducer(confirmed, { type: "topics", value: state.chapters[0] }),
-    state,
-  );
-});
-
-test("class catalog loads only requested classes, deduplicates requests and retries failures", async () => {
-  const calls: number[] = [];
-  let fail = true;
-  const cache = createClassCatalogCache(
-    {
-      5: async () => {
-        calls.push(5);
-        return { default: { classes: [source.classes[0]] } };
-      },
-      7: async () => {
-        calls.push(7);
-        if (fail) throw new Error("offline");
-        return { default: { classes: [source.classes[2]] } };
-      },
+    value: {
+      chapterId: chapter.id,
+      topicIds: [chapter.topics[0].id],
+      customTopics: ["Stem cells"],
     },
-    [5, 7],
-  );
-  assert.deepEqual(cache.getSubjects(5), []);
-  await Promise.all([cache.loadClass(5), cache.loadClass(5)]);
-  assert.deepEqual(calls, [5]);
-  assert.ok(cache.getSubjects(5).length);
-  assert.deepEqual(cache.getSubjects(7), []);
-  await assert.rejects(cache.loadClass(7));
-  fail = false;
-  await cache.loadClass(7);
-  assert.ok(cache.getSubjects(7).length);
-  assert.deepEqual(calls, [5, 7, 7]);
-  await assert.rejects(cache.loadClass(12));
+  });
+  const selection = getCurriculumSelection(state)!;
+  assert.equal(chapterLabel(selection), chapter.name);
+  const request = mapVivaRequest(" Asha ", "Kore", selection, "hi");
+
+  assert.deepEqual(request.curriculum_scope, {
+    subject_id: "science",
+    chapters: [
+      {
+        id: chapter.id,
+        topic_ids: [chapter.topics[0].id],
+        custom_topics: ["Stem cells"],
+      },
+    ],
+  });
+  assert.equal(request.curriculum_selection, undefined);
+  assert.equal(request.student_name, "Asha");
+  assert.equal(request.class_level, "7");
+  assert.equal(request.language, "hi");
 });
 
-test("a class chunk cannot populate a different class", async () => {
-  const cache = createClassCatalogCache(
-    { 7: async () => ({ default: { classes: [source.classes[0]] } }) },
-    [7],
+test("several chapters are sent whole, in book order", () => {
+  const [first, second, third] = chapters();
+  const state = tick(tick(tick(empty(), third.id), first.id), second.id);
+  const selection = getCurriculumSelection(state)!;
+
+  assert.equal(chapterLabel(selection), "3 chapters");
+  assert.deepEqual(toScope(selection), {
+    subject_id: "science",
+    chapters: [first, second, third].map((ch) => ({
+      id: ch.id,
+      topic_ids: [],
+      custom_topics: [],
+    })),
+  });
+  assert.match(
+    mapVivaRequest("Asha", "Kore", selection, "en").topic,
+    /: 3 chapters$/,
   );
-  await assert.rejects(cache.loadClass(7), /Unexpected class catalog/);
-  assert.deepEqual(cache.getSubjects(7), []);
 });
 
-test("class chunks and the manifest exactly match the source catalog", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const { createHash } = await import("node:crypto");
-  const sortKeys = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(sortKeys);
-    if (value !== null && typeof value === "object")
-      return Object.fromEntries(
-        Object.entries(value)
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-          .map(([key, item]) => [key, sortKeys(item)]),
-      );
-    return value;
-  };
-  // Match Python's ensure_ascii serialization used to stamp the packaged server catalog.
-  const canonical = JSON.stringify(sortKeys(source)).replace(
-    /[\u007f-\uffff]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
-  assert.equal(CATALOG_ID, "ncert-cbse");
-  assert.equal(
-    CATALOG_VERSION,
-    "sha256-" + createHash("sha256").update(canonical).digest("hex"),
-  );
-  for (const grade of source.classes) {
-    const chunk = JSON.parse(
-      await readFile(
-        new URL(
-          `../data/curriculum/class-${grade.classLevel}.json`,
-          import.meta.url,
-        ),
-        "utf8",
-      ),
+test("a class handed over with the profile needs no request", async () => {
+  const api = { getClassSubjects: vi.fn(), getSubject: vi.fn() };
+  const catalog = createCatalog(api, () => null);
+  catalog.setClass(9, "v1", classSubjects(9).subjects);
+
+  await catalog.loadClass(9);
+
+  assert.equal(api.getClassSubjects.mock.calls.length, 0);
+  assert.ok(catalog.getSubjects(9).length > 0);
+  await assert.rejects(catalog.loadClass(4), /Unsupported class/);
+});
+
+test("a subject is fetched once, shared by callers, and retried after a failure", async () => {
+  const getSubject = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockImplementation(async (level: number, id: string) =>
+      subjectDetail(level, id),
     );
-    assert.deepEqual(chunk, { classes: [grade] });
-  }
+  const catalog = createCatalog(
+    { getClassSubjects: async (level) => classSubjects(level), getSubject },
+    () => null,
+  );
+  await assert.rejects(catalog.loadSubject(9, "science"), /Class not loaded/);
+  await catalog.loadClass(9);
+
+  await assert.rejects(catalog.loadSubject(9, "science"), /offline/);
+  await Promise.all([
+    catalog.loadSubject(9, "science"),
+    catalog.loadSubject(9, "science"),
+  ]);
+  await catalog.loadSubject(9, "science");
+
+  assert.equal(getSubject.mock.calls.length, 2);
+  assert.ok(
+    catalog.getTopics({
+      classLevel: 9,
+      subjectId: "science",
+      chapterId: catalog.getChapters({ classLevel: 9, subjectId: "science" })[1]
+        .id,
+    }).length,
+  );
+});
+
+test("chapters stay in the browser until the catalog version changes", async () => {
+  const store = memoryStore();
+  store.setItem("ambrace:catalog:old-version:9:science", "[]");
+  store.setItem("unrelated", "kept");
+  const getSubject = vi.fn(async (level: number, id: string) =>
+    subjectDetail(level, id),
+  );
+  const api = {
+    getClassSubjects: async (level: number) => classSubjects(level),
+    getSubject,
+  };
+
+  const first = createCatalog(api, () => store);
+  await first.loadClass(9);
+  await first.loadSubject(9, "science");
+  assert.deepEqual([...store.items.keys()].sort(), [
+    `ambrace:catalog:${TEST_CATALOG_VERSION}:9:science`,
+    "unrelated",
+  ]);
+
+  // A later visit: same version, nothing to download.
+  const second = createCatalog(api, () => store);
+  await second.loadClass(9);
+  await second.loadSubject(9, "science");
+  assert.equal(getSubject.mock.calls.length, 1);
+  assert.deepEqual(
+    second.getChapters({ classLevel: 9, subjectId: "science" }),
+    first.getChapters({ classLevel: 9, subjectId: "science" }),
+  );
+
+  // New content: the profile brings a new version, so it is fetched again.
+  const third = createCatalog(api, () => store);
+  third.setClass(9, "next-version", classSubjects(9).subjects);
+  await third.loadSubject(9, "science");
+  assert.equal(getSubject.mock.calls.length, 2);
+});
+
+test("a browser that refuses storage still works", async () => {
+  const broken = () => {
+    throw new Error("blocked");
+  };
+  const catalog = createCatalog(
+    {
+      getClassSubjects: async (level) => classSubjects(level),
+      getSubject: async (level, id) => subjectDetail(level, id),
+    },
+    () => ({
+      length: 0,
+      key: broken,
+      getItem: broken,
+      setItem: broken,
+      removeItem: broken,
+    }),
+  );
+  await catalog.loadClass(9);
+  await catalog.loadSubject(9, "science");
+  assert.ok(
+    catalog.getChapters({ classLevel: 9, subjectId: "science" }).length,
+  );
 });
