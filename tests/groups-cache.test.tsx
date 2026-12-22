@@ -68,7 +68,9 @@ describe("the group's vivas list stays right across a navigation", () => {
       result.current.mutateAsync({
         curriculum_scope: {
           subject_id: "science",
-          chapters: [{ id: "motion", topic_ids: [], custom_topics: [] }],
+          chapter_id: "motion",
+          topic_ids: [],
+          custom_topics: [],
         },
       }),
     );
@@ -106,7 +108,9 @@ describe("the group's vivas list stays right across a navigation", () => {
       create.result.current.mutateAsync({
         curriculum_scope: {
           subject_id: "science",
-          chapters: [{ id: "motion", topic_ids: [], custom_topics: [] }],
+          chapter_id: "motion",
+          topic_ids: [],
+          custom_topics: [],
         },
       }),
     );

@@ -319,13 +319,9 @@ describe("setting a viva", () => {
       due_on: null,
       curriculum_scope: {
         subject_id: "science",
-        chapters: [
-          {
-            id: "ch-02-cell-the-building-block-of-life",
-            topic_ids: [],
-            custom_topics: [],
-          },
-        ],
+        chapter_id: "ch-02-cell-the-building-block-of-life",
+        topic_ids: [],
+        custom_topics: [],
       },
     });
     expect(analytics.track).toHaveBeenCalledWith(

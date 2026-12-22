@@ -276,7 +276,9 @@ describe("starting a viva", () => {
       // IDs only: the server names the chapter from its own catalog.
       curriculum_scope: {
         subject_id: "science",
-        chapters: [{ id: "cell", topic_ids: [], custom_topics: [] }],
+        chapter_id: "cell",
+        topic_ids: [],
+        custom_topics: [],
       },
     });
     expect(startVivaSession.mock.calls[0][0]).not.toHaveProperty(

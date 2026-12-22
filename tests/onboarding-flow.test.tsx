@@ -40,10 +40,17 @@ const NEW_STUDENT: Me = {
   profile: null,
 };
 
+const SUBJECTS = [
+  { id: "mathematics", name: "Mathematics", streams: [] },
+  { id: "science", name: "Science", streams: [] },
+  { id: "sanskrit", name: "Sanskrit", streams: [] },
+];
+
 function saved(profile: ProfileUpdate): Me {
   return {
     user_id: "user-1",
     onboarding_complete: true,
+    curriculum: { catalog_version: "v1", subjects: SUBJECTS },
     profile: {
       class_level: null,
       board: null,
@@ -81,7 +88,16 @@ async function renderFlow(
   return user;
 }
 
+const EXTRAS = { name: "A little more, if you like" };
+
+/** From the subjects step, which follows the name and class, on to the last. */
+async function skipSubjects(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Skip for now" }));
+  await screen.findByRole("heading", EXTRAS);
+}
+
 beforeEach(() => {
+  localStorage.clear();
   router.replace.mockReset();
   saveProfile.mockReset();
   saveProfile.mockImplementation(async (profile: ProfileUpdate) =>
@@ -135,7 +151,7 @@ describe("step one: the name and the class", () => {
     expect(name.value).toBe("Kavya");
   });
 
-  test("continuing saves the name and class at once, then offers the extras", async () => {
+  test("continuing saves the name and class at once, then asks for the subjects", async () => {
     const user = await renderFlow();
 
     await user.type(
@@ -147,7 +163,9 @@ describe("step one: the name and the class", () => {
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await screen.findByRole("heading", {
+      name: "Which subjects do you study?",
+    });
     expect(saveProfile).toHaveBeenCalledWith({
       name: "Asha Rao",
       phone_number: "+919876543210",
@@ -246,7 +264,7 @@ describe("step two: the optional details", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
     saveProfile.mockClear();
     return user;
   }
@@ -292,19 +310,10 @@ describe("step two: the optional details", () => {
 });
 
 describe("step three: the subjects", () => {
-  const SUBJECTS = [
-    { id: "mathematics", name: "Mathematics", streams: [] },
-    { id: "science", name: "Science", streams: [] },
-    { id: "sanskrit", name: "Sanskrit", streams: [] },
-  ];
   const heading = { name: "Which subjects do you study?" };
 
   async function reachSubjects() {
     localStorage.clear();
-    saveProfile.mockImplementation(async (profile: ProfileUpdate) => ({
-      ...saved(profile),
-      curriculum: { catalog_version: "v1", subjects: SUBJECTS },
-    }));
     const user = await renderFlow();
     await user.type(
       screen.getByLabelText("What should we call you?"),
@@ -460,7 +469,7 @@ describe("details of the flow", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
   }
 
   test("while the profile is still loading, the steps wait", () => {
@@ -505,8 +514,7 @@ describe("details of the flow", () => {
 
     expect(screen.getByText("Step 2 of 4")).toBeTruthy();
     await fillBasics(user);
-    // This class has no subjects to offer, so that step is not counted.
-    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 4 of 4")).toBeTruthy();
   });
 
   test("the second step greets the student by first name", async () => {
@@ -584,7 +592,8 @@ describe("details of the flow", () => {
 
     await fillBasics(user);
 
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    // Once for the subjects step, once for the last.
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 
@@ -592,6 +601,7 @@ describe("details of the flow", () => {
     const user = await renderFlow();
     await fillBasics(user);
 
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }));
     await user.click(
       screen.getByRole("button", { name: "Back to name and class" }),
     );
@@ -629,7 +639,7 @@ describe("what analytics is told", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
     return user;
   }
 
@@ -647,11 +657,12 @@ describe("what analytics is told", () => {
   test("going back and continuing again does not complete onboarding twice", async () => {
     const user = await finishStepOne();
 
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }));
     await user.click(
       screen.getByRole("button", { name: "Back to name and class" }),
     );
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
 
     expect(saveProfile).toHaveBeenCalledTimes(2);
     expect(analytics.track.mock.calls).toEqual([
@@ -762,7 +773,7 @@ describe("the first question: who the account is for", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
 
     await user.click(screen.getByRole("button", { name: "Finish" }));
 

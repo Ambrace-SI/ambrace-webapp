@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -6,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 vi.mock("@/lib/api/curriculum", () => import("./helpers/catalog-api"));
 
 import { VivaSetup, type VivaChoice } from "@/components/viva/viva-setup";
-import { curriculum } from "@/lib/curriculum/selectors";
+import { getChapters, getClassSubjects } from "@/lib/api/curriculum";
 import { useVivaStore } from "@/lib/store/viva-store";
-import type { Profile } from "@/types/profile";
+import type { Me, Profile } from "@/types/profile";
 import { privateContentLeaks } from "./helpers/private-content";
 
 const PROFILE: Profile = {
@@ -41,18 +42,30 @@ function screenIs(kind: "laptop" | "phone") {
 function renderSetup(
   props: Partial<{
     profile: Profile;
+    catalog: Me["curriculum"];
     starting: boolean;
     error: string | null;
   }> = {},
 ) {
-  return render(
-    <VivaSetup
-      profile={props.profile ?? PROFILE}
-      starting={props.starting ?? false}
-      error={props.error ?? null}
-      onStart={onStart}
-    />,
+  const setup = (given: typeof props) => (
+    <QueryClientProvider client={client}>
+      <VivaSetup
+        profile={given.profile ?? PROFILE}
+        catalog={given.catalog}
+        starting={given.starting ?? false}
+        error={given.error ?? null}
+        onStart={onStart}
+      />
+    </QueryClientProvider>
   );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = render(setup(props));
+  return {
+    ...view,
+    rerenderWith: (next: typeof props) => view.rerender(setup(next)),
+  };
 }
 
 const user = () => userEvent.setup();
@@ -100,6 +113,8 @@ async function chooseCellChapter(actor: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   onStart.mockReset();
+  vi.mocked(getClassSubjects).mockClear();
+  vi.mocked(getChapters).mockClear();
   screenIs("laptop");
   // Radix measures the trigger it opens beside; jsdom has nothing to measure.
   vi.stubGlobal(
@@ -357,9 +372,7 @@ describe("starting", () => {
     const view = renderSetup();
     await chooseCellChapter(actor);
 
-    view.rerender(
-      <VivaSetup profile={PROFILE} starting error={null} onStart={onStart} />,
-    );
+    view.rerenderWith({ starting: true });
 
     const button = screen.getByRole("button", { name: "Starting" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -515,11 +528,8 @@ describe("narrowing to topics", () => {
 describe("when the subject list will not load", () => {
   test("says so, and trying again recovers", async () => {
     const actor = user();
-    // Class 12 has not been loaded by any other test in this file.
-    const load = vi
-      .spyOn(curriculum, "loadClass")
-      .mockRejectedValueOnce(new Error("offline"));
-    renderSetup({ profile: { ...PROFILE, class_level: 12 } });
+    vi.mocked(getClassSubjects).mockRejectedValueOnce(new Error("offline"));
+    renderSetup();
 
     expect(screen.getByRole("status").textContent).toBe(
       "Getting your subjects ready.",
@@ -531,13 +541,11 @@ describe("when the subject list will not load", () => {
     await actor.click(screen.getByRole("button", { name: "Try again" }));
 
     await waitFor(() => expect(subjectChoice().disabled).toBe(false));
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(getClassSubjects).toHaveBeenCalledTimes(2);
   });
 
   test("a class with no subjects says so instead of offering an empty list", async () => {
-    vi.spyOn(curriculum, "loadClass").mockResolvedValue(undefined);
-    vi.spyOn(curriculum, "getSubjects").mockReturnValue([]);
-
+    // The test catalog has nothing for Class 11.
     renderSetup({ profile: { ...PROFILE, class_level: 11 } });
 
     expect(
@@ -597,26 +605,22 @@ describe("my subjects", () => {
 
   test("only the subjects the student studies are offered", async () => {
     renderSetup({
-      profile: { ...PROFILE, subject_ids: ["science", "mathematics"] },
+      profile: { ...PROFILE, subject_ids: ["science"] },
     });
-    expect(await offered()).toEqual(["Mathematics", "Science"]);
+    expect(await offered()).toEqual(["Science"]);
   });
 
   test("a list that matches nothing offers every subject", async () => {
     renderSetup({ profile: { ...PROFILE, subject_ids: ["left-the-catalog"] } });
-    expect((await offered()).length).toBeGreaterThan(5);
+    expect(await offered()).toEqual(["Mathematics", "Science"]);
   });
 });
 
 describe("while a subject's chapters are on their way", () => {
   test("the open list says so instead of looking empty", async () => {
     const actor = user();
-    let arrive: () => void = () => undefined;
-    const load = vi.spyOn(curriculum, "loadSubject").mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        arrive = resolve;
-      }),
-    );
+    // Never arrives.
+    vi.mocked(getChapters).mockReturnValueOnce(new Promise(() => undefined));
     renderSetup();
     await subjectsLoaded();
 
@@ -625,15 +629,11 @@ describe("while a subject's chapters are on their way", () => {
     expect(await screen.findByText("Loading chapters…")).toBeTruthy();
     expect(screen.queryByText("No chapter matches that.")).toBeNull();
     expect(screen.queryByRole("radio", { name: /Cell: The/ })).toBeNull();
-    arrive();
-    load.mockRestore();
   });
 
   test("a failure is said in the list, and trying again brings the chapters", async () => {
     const actor = user();
-    const load = vi
-      .spyOn(curriculum, "loadSubject")
-      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(getChapters).mockRejectedValueOnce(new Error("offline"));
     renderSetup();
     await subjectsLoaded();
 
@@ -652,23 +652,19 @@ describe("while a subject's chapters are on their way", () => {
         name: /Cell: The Building Block of Life/,
       }),
     ).toBeTruthy();
-    load.mockRestore();
   });
 });
 
 test("a new catalog version arriving with the profile reloads the open subject", async () => {
   const actor = user();
-  const { getClassSubjects } = await import("./helpers/catalog-api");
   const known = await getClassSubjects(9);
-  const props = { profile: PROFILE, starting: false, error: null, onStart };
-  const { rerender } = render(<VivaSetup {...props} catalog={known} />);
+  const { rerenderWith } = renderSetup({ catalog: known });
   await chooseCellChapter(actor);
-  const load = vi.spyOn(curriculum, "loadSubject");
+  expect(getChapters).toHaveBeenCalledWith("test-v1", 9, "science");
 
-  rerender(
-    <VivaSetup {...props} catalog={{ ...known, catalog_version: "test-v2" }} />,
+  rerenderWith({ catalog: { ...known, catalog_version: "test-v2" } });
+
+  await waitFor(() =>
+    expect(getChapters).toHaveBeenCalledWith("test-v2", 9, "science"),
   );
-
-  await waitFor(() => expect(load).toHaveBeenCalledWith(9, "science"));
-  load.mockRestore();
 });

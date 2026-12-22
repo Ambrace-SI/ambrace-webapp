@@ -1,32 +1,16 @@
 import api from "@/lib/api/axios";
+import type {
+  CurriculumChapter,
+  CurriculumSubject,
+} from "@/lib/curriculum/types";
 
-/** A subject as the class list names it. Streams are for Classes 11 and 12. */
-export type SubjectOption = { id: string; name: string; streams: string[] };
-
+/** The subjects of one class, and the version of the catalog they come from. */
 export type ClassSubjects = {
   catalog_version: string;
-  class_level: number;
-  subjects: SubjectOption[];
+  subjects: CurriculumSubject[];
 };
 
-export type SubjectDetail = {
-  catalog_version: string;
-  class_level: number;
-  subject: SubjectOption & {
-    books: {
-      id: string;
-      name: string;
-      chapters: {
-        id: string;
-        name: string;
-        number: number;
-        topics: { id: string; name: string; tracks: string[] }[];
-      }[];
-    }[];
-  };
-};
-
-const BASE = "/api/v1/curriculum/classes";
+const BASE = "/api/v1/curriculum";
 
 /**
  * The subjects of one class. A student's arrive with their profile, so only
@@ -35,16 +19,20 @@ const BASE = "/api/v1/curriculum/classes";
 export async function getClassSubjects(
   classLevel: number,
 ): Promise<ClassSubjects> {
-  return (await api.get<ClassSubjects>(`${BASE}/${classLevel}`)).data;
+  return (await api.get<ClassSubjects>(`${BASE}/classes/${classLevel}`)).data;
 }
 
-/** One subject's chapters and topics. */
-export async function getSubject(
+/**
+ * One subject's chapters and topics. The address carries the catalog version,
+ * so the browser keeps the answer and asks again only after a content release.
+ */
+export async function getChapters(
+  version: string,
   classLevel: number,
   subjectId: string,
-): Promise<SubjectDetail> {
-  const response = await api.get<SubjectDetail>(
-    `${BASE}/${classLevel}/subjects/${subjectId}`,
+): Promise<CurriculumChapter[]> {
+  const response = await api.get<{ chapters: CurriculumChapter[] }>(
+    `${BASE}/${version}/classes/${classLevel}/subjects/${subjectId}`,
   );
-  return response.data;
+  return response.data.chapters;
 }

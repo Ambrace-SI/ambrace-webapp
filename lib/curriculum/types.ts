@@ -9,7 +9,7 @@ export interface CurriculumChapter {
   name: string;
   topics: readonly CurriculumTopic[];
 }
-/** A subject of one class. Its chapters are fetched when it is first opened. */
+/** A subject of one class. Its chapters are fetched when it is opened. */
 export interface CurriculumSubject {
   id: string;
   name: string;
@@ -34,8 +34,10 @@ export interface CurriculumSelection {
     topics: { id: string; name: string }[];
   }[];
 }
-/** The request shape: catalog IDs only, plus the student's own topics. */
+/** The request shape: one chapter as catalog IDs, plus the student's own topics. */
 export interface CurriculumScope {
   subject_id: string;
-  chapters: { id: string; topic_ids: string[]; custom_topics: string[] }[];
+  chapter_id: string;
+  topic_ids: string[];
+  custom_topics: string[];
 }

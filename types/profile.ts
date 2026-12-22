@@ -1,5 +1,7 @@
 /** Mirrors the backend's /api/v1/me contract (ambrace-backend/app/schemas/profile.py). */
 
+import type { CurriculumSubject } from "@/lib/curriculum/types";
+
 export const BOARDS = ["CBSE", "ICSE", "STATE_BOARD", "OTHER"] as const;
 export type Board = (typeof BOARDS)[number];
 
@@ -103,6 +105,6 @@ export type Me = {
    */
   curriculum?: {
     catalog_version: string;
-    subjects: { id: string; name: string; streams: string[] }[];
+    subjects: CurriculumSubject[];
   } | null;
 };

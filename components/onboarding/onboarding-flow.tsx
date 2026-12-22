@@ -142,7 +142,6 @@ export function OnboardingFlow() {
       arrivedOnboarded={me.onboarding_complete}
       subjects={me.curriculum?.subjects ?? NO_SUBJECTS}
       subjectsSaved={Boolean(me.profile?.subject_ids?.length)}
-      profileSaved={me.profile !== null}
     />
   );
 }
@@ -153,14 +152,12 @@ function OnboardingSteps({
   arrivedOnboarded: onboardedNow,
   subjects,
   subjectsSaved,
-  profileSaved,
 }: {
   /** Whether a list is already saved: then an empty one can be saved over it. */
   subjectsSaved: boolean;
   arrivedOnboarded: boolean;
   /** The subjects of the class just saved; none until it has been. */
   subjects: NonNullable<Me["curriculum"]>["subjects"];
-  profileSaved: boolean;
 }) {
   const router = useRouter();
   const save = useSaveProfile();
@@ -275,16 +272,10 @@ function OnboardingSteps({
   }
 
   const educator = isEducator(draft.accountType);
-  // A class with no subjects to offer goes straight on to the last step. That
-  // is only known once the class has been saved; until then the step counts.
-  const offersSubjects = subjects.length > 0;
   const steps: Step[] = educator
     ? ["who", "basics"]
-    : offersSubjects || !profileSaved
-      ? ["who", "basics", "subjects", "extras"]
-      : ["who", "basics", "extras"];
-  const shown: Step = step === "subjects" && !offersSubjects ? "extras" : step;
-  const stepNumber = steps.indexOf(shown) + 1;
+    : ["who", "basics", "subjects", "extras"];
+  const stepNumber = steps.indexOf(step) + 1;
 
   // A step is read from its heading. Without this a long step left scrolled
   // down would open the next one part-way through.
@@ -293,7 +284,7 @@ function OnboardingSteps({
   useEffect(() => {
     if (firstStep.current) firstStep.current = false;
     else top.current?.scrollIntoView?.({ block: "start" });
-  }, [shown]);
+  }, [step]);
 
   if (arrivedOnboarded) {
     return (
@@ -316,8 +307,8 @@ function OnboardingSteps({
       </header>
 
       <main className="flex flex-1 flex-col px-6 pb-16 sm:px-10 sm:pt-8">
-        <div key={shown} className="animate-rise mx-auto w-full max-w-lg">
-          {shown === "who" ? (
+        <div key={step} className="animate-rise mx-auto w-full max-w-lg">
+          {step === "who" ? (
             <WhoStep
               chosen={draft}
               onChoose={(who) => {
@@ -329,7 +320,7 @@ function OnboardingSteps({
                 setStep("basics");
               }}
             />
-          ) : shown === "basics" ? (
+          ) : step === "basics" ? (
             <form
               onSubmit={submitBasics}
               noValidate
@@ -430,7 +421,7 @@ function OnboardingSteps({
                 Back
               </BackButton>
             </form>
-          ) : shown === "subjects" ? (
+          ) : step === "subjects" ? (
             <form
               onSubmit={submitSubjects}
               noValidate
@@ -574,10 +565,10 @@ function OnboardingSteps({
                 disabled={save.isPending}
                 onClick={() => {
                   setFormError(undefined);
-                  setStep(offersSubjects ? "subjects" : "basics");
+                  setStep("subjects");
                 }}
               >
-                {offersSubjects ? "Back to subjects" : "Back to name and class"}
+                Back to subjects
               </BackButton>
             </form>
           )}

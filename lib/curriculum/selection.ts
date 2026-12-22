@@ -1,6 +1,10 @@
 /** Selection rules shared by the setup form and its unconfirmed topic dropdown. */
-import { curriculum } from "./selectors";
-import type { CurriculumScope, CurriculumSelection } from "./types";
+import type {
+  CurriculumChapter,
+  CurriculumScope,
+  CurriculumSelection,
+  CurriculumSubject,
+} from "./types";
 import type { VivaLanguage } from "../../types/profile";
 import type { VivaStartRequest } from "../../types/viva";
 
@@ -9,6 +13,11 @@ export interface ChapterSelection {
   chapterId: string;
   topicIds: string[];
   customTopics: string[];
+}
+/** What the choices are made from: a class's subjects and the open subject's chapters. */
+export interface Catalog {
+  subjects: readonly CurriculumSubject[];
+  chapters: readonly CurriculumChapter[];
 }
 /** IDs are kept in form state; names are resolved from the catalog at submission. */
 export interface CurriculumSelectionState {
@@ -30,31 +39,20 @@ export const validCustomTopic = (value: string) =>
   !/[\u0000-\u001f\u007f]/.test(value);
 
 /** Derive dropdown choices from their parents. */
-export function getSelectionView(selection: CurriculumSelectionState) {
-  const subjects = curriculum.getSubjects(selection.classLevel);
-  const subject = subjects.find((s) => s.id === selection.subjectId);
-  const chapters = curriculum.getChapters(selection);
-  const selectedChapters = chapters.filter((ch) =>
-    selection.chapters.some((s) => s.chapterId === ch.id),
-  );
+export function getSelectionView(
+  selection: CurriculumSelectionState,
+  { subjects, chapters }: Catalog,
+) {
   return {
-    classLevels: curriculum.getClassLevels(),
     subjects,
-    subject,
+    subject: subjects.find((s) => s.id === selection.subjectId),
     chapters,
-    selectedChapters,
-    nextAction: !subjects.length
-      ? "Try another class"
-      : !subject
-        ? "Choose a subject"
-        : !selectedChapters.length
-          ? "Choose a chapter"
-          : "Ready when you are",
+    selectedChapters: chapters.filter((ch) =>
+      selection.chapters.some((s) => s.chapterId === ch.id),
+    ),
   };
 }
-export type CurriculumSelectionView = ReturnType<typeof getSelectionView>;
 export type SelectionAction =
-  | { type: "class"; value: number }
   | { type: "subject"; value: string }
   | { type: "chapter"; value: string }
   | { type: "topics"; value: ChapterSelection }
@@ -71,26 +69,24 @@ const toggle = (values: string[], value: string) =>
 
 /**
  * Apply a selection change without mutating the current state.
- * Changing class or subject clears dependent choices; changing chapter replaces
- * the single chapter and starts with entire-chapter coverage. Invalid choices
+ * Changing subject clears dependent choices; changing chapter replaces the
+ * single chapter and starts with entire-chapter coverage. Invalid choices
  * leave state unchanged. The topics action commits a validated dropdown draft.
+ * `chapters` are those of the chosen subject.
  */
 export function selectionReducer(
   state: CurriculumSelectionState,
   action: SelectionAction,
+  chapters: readonly CurriculumChapter[],
 ): CurriculumSelectionState {
-  if (action.type === "class")
-    return !curriculum.getClassLevels().includes(action.value) ||
-      state.classLevel === action.value
-      ? state
-      : { ...initialSelection, classLevel: action.value };
+  const topicsOf = (chapterId: string) =>
+    chapters.find((ch) => ch.id === chapterId)?.topics ?? [];
   if (action.type === "subject")
     return state.subjectId === action.value
       ? state
       : { ...state, subjectId: action.value, chapters: [] };
   if (action.type === "chapter") {
-    if (!curriculum.getChapters(state).some((ch) => ch.id === action.value))
-      return state;
+    if (!chapters.some((ch) => ch.id === action.value)) return state;
     if (
       state.chapters.length === 1 &&
       state.chapters[0].chapterId === action.value
@@ -114,7 +110,7 @@ export function selectionReducer(
         },
       ],
     };
-    return getCurriculumSelection(next) ? next : state;
+    return validChapter(next.chapters[0], chapters) ? next : state;
   }
   return {
     ...state,
@@ -123,11 +119,7 @@ export function selectionReducer(
       if (action.type === "topic") {
         if (action.value === ENTIRE_CHAPTER)
           return { ...ch, topicIds: [], customTopics: [] };
-        if (
-          !curriculum
-            .getTopics({ ...state, chapterId: ch.chapterId })
-            .some((t) => t.id === action.value)
-        )
+        if (!topicsOf(ch.chapterId).some((t) => t.id === action.value))
           return ch;
         return { ...ch, topicIds: toggle(ch.topicIds, action.value) };
       }
@@ -146,9 +138,9 @@ export function selectionReducer(
       )
         return ch;
       // Typing an existing topic selects its catalog ID instead of creating a duplicate.
-      const preset = curriculum
-        .getTopics({ ...state, chapterId: ch.chapterId })
-        .find((t) => t.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+      const preset = topicsOf(ch.chapterId).find(
+        (t) => t.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      );
       if (preset)
         return ch.topicIds.includes(preset.id)
           ? ch
@@ -158,94 +150,75 @@ export function selectionReducer(
   };
 }
 
+/** One chapter's picks with their names, or null when any of them is invalid. */
+function validChapter(
+  selected: ChapterSelection,
+  chapters: readonly CurriculumChapter[],
+): CurriculumSelection["chapters"][number] | null {
+  const chapter = chapters.find((ch) => ch.id === selected.chapterId);
+  if (
+    !chapter ||
+    selected.customTopics.length > 20 ||
+    selected.customTopics.some((t) => !validCustomTopic(t)) ||
+    new Set(selected.topicIds).size !== selected.topicIds.length ||
+    new Set(selected.customTopics.map((t) => t.trim().toLocaleLowerCase()))
+      .size !== selected.customTopics.length
+  )
+    return null;
+  const topics: { id: string; name: string }[] = [];
+  for (const id of selected.topicIds) {
+    const topic = chapter.topics.find((t) => t.id === id);
+    if (!topic) return null;
+    topics.push({ id: topic.id, name: topic.name });
+  }
+  // Custom IDs identify session choices, not entries in the catalog.
+  topics.push(
+    ...selected.customTopics.map((name, i) => ({
+      id: `custom-topic-${i + 1}`,
+      name: name.trim(),
+    })),
+  );
+  return { id: chapter.id, name: chapter.name, topics };
+}
+
 /**
- * Resolve selected IDs into a named selection, or return null when incomplete
- * or invalid. Check each ID under its parent so stale choices cannot cross subjects
- * or chapters.
+ * Resolve selected IDs into a named selection of one chapter, or return null
+ * when incomplete or invalid. Each ID is checked under its parent, so a stale
+ * choice cannot cross subjects or chapters.
  */
 export function getCurriculumSelection(
   selection: CurriculumSelectionState,
+  { subjects, chapters }: Catalog,
 ): CurriculumSelection | null {
-  const subject = curriculum
-    .getSubjects(selection.classLevel)
-    .find((s) => s.id === selection.subjectId);
-  const catalogChapters = curriculum.getChapters(selection);
-  if (
-    !subject ||
-    selection.chapters.length !== 1 ||
-    new Set(selection.chapters.map((ch) => ch.chapterId)).size !==
-      selection.chapters.length
-  )
-    return null;
-  const chapters: CurriculumSelection["chapters"] = [];
-  for (const selected of selection.chapters) {
-    const chapter = catalogChapters.find((ch) => ch.id === selected.chapterId);
-    if (
-      !chapter ||
-      selected.customTopics.length > 20 ||
-      selected.customTopics.some((t) => !validCustomTopic(t)) ||
-      new Set(selected.topicIds).size !== selected.topicIds.length ||
-      new Set(selected.customTopics.map((t) => t.trim().toLocaleLowerCase()))
-        .size !== selected.customTopics.length
-    )
-      return null;
-    const topics: { id: string; name: string }[] = [];
-    for (const id of selected.topicIds) {
-      const topic = chapter.topics.find((t) => t.id === id);
-      if (!topic) return null;
-      topics.push({ id: topic.id, name: topic.name });
-    }
-    // Custom IDs identify session choices, not entries in the static catalog.
-    topics.push(
-      ...selected.customTopics.map((name, i) => ({
-        id: `custom-topic-${i + 1}`,
-        name: name.trim(),
-      })),
-    );
-    if (topics.length > 100) return null;
-    chapters.push({ id: chapter.id, name: chapter.name, topics });
-  }
+  const subject = subjects.find((s) => s.id === selection.subjectId);
+  if (!subject || selection.chapters.length !== 1) return null;
+  const chapter = validChapter(selection.chapters[0], chapters);
+  if (!chapter) return null;
   return {
     class_level: selection.classLevel,
     subject_id: subject.id,
     subject_name: subject.name,
-    chapters,
+    chapters: [chapter],
   };
 }
 const CUSTOM_TOPIC_ID = /^custom-topic-\d+$/;
 
 /**
- * The same choice as IDs, which is all the backend is sent: it looks up every
+ * The same one-chapter choice as IDs, which is all the backend is sent: it looks up every
  * name in its own catalog. A student's own topics have no catalog ID, so they
  * travel as text.
  */
 export function toScope(selection: CurriculumSelection): CurriculumScope {
+  const [chapter] = selection.chapters;
+  const own = (topic: { id: string }) => CUSTOM_TOPIC_ID.test(topic.id);
   return {
     subject_id: selection.subject_id,
-    chapters: selection.chapters.map((chapter) => ({
-      id: chapter.id,
-      topic_ids: chapter.topics
-        .filter((topic) => !CUSTOM_TOPIC_ID.test(topic.id))
-        .map((topic) => topic.id),
-      custom_topics: chapter.topics
-        .filter((topic) => CUSTOM_TOPIC_ID.test(topic.id))
-        .map((topic) => topic.name),
-    })),
+    chapter_id: chapter.id,
+    topic_ids: chapter.topics.filter((t) => !own(t)).map((t) => t.id),
+    custom_topics: chapter.topics.filter(own).map((t) => t.name),
   };
 }
 
-/** A named student and one valid chapter are required; block duplicate starts while submitting. */
-export function canStartViva(
-  selection: CurriculumSelectionState,
-  studentName: string,
-  isSubmitting = false,
-) {
-  return (
-    !isSubmitting &&
-    !!studentName.trim() &&
-    getCurriculumSelection(selection) !== null
-  );
-}
 /**
  * Convert a resolved selection into the backend start contract.
  * curriculum_scope is what the viva covers. The readable topic string is a
@@ -258,16 +231,13 @@ export function mapVivaRequest(
   curriculumSelection: CurriculumSelection,
   language: VivaLanguage,
 ): VivaStartRequest {
+  const [chapter] = curriculumSelection.chapters;
   return {
     student_name: studentName.trim(),
     class_level: String(curriculumSelection.class_level),
-    topic: curriculumSelection.chapters
-      .map((ch) =>
-        ch.topics.length
-          ? `${ch.name}: ${ch.topics.map((t) => t.name).join(", ")}`
-          : ch.name,
-      )
-      .join("; "),
+    topic: chapter.topics.length
+      ? `${chapter.name}: ${chapter.topics.map((t) => t.name).join(", ")}`
+      : chapter.name,
     curriculum_scope: toScope(curriculumSelection),
     session_type: "viva",
     voice_name: voiceName,

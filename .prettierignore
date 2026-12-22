@@ -11,7 +11,6 @@ node_modules/
 package-lock.json
 next-env.d.ts
 AGENTS.md
-data/curriculum/
 tests/frozen-engine.json
 
 # Brand files from the logo kit, used exactly as supplied
