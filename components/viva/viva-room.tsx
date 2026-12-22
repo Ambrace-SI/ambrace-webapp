@@ -252,7 +252,10 @@ export function VivaRoom() {
 
   return (
     <VivaSetup
+      // A class changed in Settings starts a fresh choice for the new class.
+      key={profile.class_level}
       profile={profile}
+      catalog={me?.curriculum}
       starting={starting}
       error={startError}
       onStart={(choice) => void start(choice)}

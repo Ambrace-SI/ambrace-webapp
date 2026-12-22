@@ -1,5 +1,7 @@
 /** Mirrors the backend's /api/v1/me contract (ambrace-backend/app/schemas/profile.py). */
 
+import type { CurriculumSubject } from "@/lib/curriculum/types";
+
 export const BOARDS = ["CBSE", "ICSE", "STATE_BOARD", "OTHER"] as const;
 export type Board = (typeof BOARDS)[number];
 
@@ -67,6 +69,8 @@ export type Profile = {
   school_address: string | null;
   /** The language vivas are held in. Older profiles read as English. */
   preferred_language: VivaLanguage;
+  /** The subjects the student studies. Empty means "show every subject". */
+  subject_ids?: string[];
   created_at: string;
   updated_at: string;
 };
@@ -87,10 +91,20 @@ export type ProfileUpdate = {
   school_address?: string | null;
   /** Left out, the saved language is kept. */
   preferred_language?: VivaLanguage;
+  /** Left out, the saved subjects are kept. */
+  subject_ids?: string[];
 };
 
 export type Me = {
   user_id: string;
   onboarding_complete: boolean;
   profile: Profile | null;
+  /**
+   * The subjects of a student's class, and the version of the catalog they
+   * come from. Null for a teacher, whose classes belong to their groups.
+   */
+  curriculum?: {
+    catalog_version: string;
+    subjects: CurriculumSubject[];
+  } | null;
 };

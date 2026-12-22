@@ -66,7 +66,12 @@ describe("the group's vivas list stays right across a navigation", () => {
 
     await act(() =>
       result.current.mutateAsync({
-        curriculum_selection: viva("new").curriculum_selection,
+        curriculum_scope: {
+          subject_id: "science",
+          chapter_id: "motion",
+          topic_ids: [],
+          custom_topics: [],
+        },
       }),
     );
 
@@ -101,7 +106,12 @@ describe("the group's vivas list stays right across a navigation", () => {
 
     await act(() =>
       create.result.current.mutateAsync({
-        curriculum_selection: viva("new").curriculum_selection,
+        curriculum_scope: {
+          subject_id: "science",
+          chapter_id: "motion",
+          topic_ids: [],
+          custom_topics: [],
+        },
       }),
     );
     await act(() => remove.result.current.mutateAsync("new"));

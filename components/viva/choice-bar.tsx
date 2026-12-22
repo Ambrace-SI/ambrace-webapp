@@ -101,9 +101,13 @@ export function ChoiceBar({
 
       <Choice
         label="Chapter"
-        value={setup.chapter?.name ?? "Choose a chapter"}
+        value={
+          setup.chaptersLoading
+            ? "Loading"
+            : (setup.chapter?.name ?? "Choose a chapter")
+        }
         placeholder={!setup.chapter}
-        disabled={!setup.subject || starting}
+        disabled={!setup.subject || setup.chaptersLoading || starting}
         className="md:min-w-0 md:flex-1"
         panelClassName="md:w-[28rem]"
         {...panel("chapter")}
@@ -409,42 +413,68 @@ function ChapterList({
     .map((chapter, index) => ({ chapter, number: index + 1 }))
     .filter(({ chapter }) => chapter.name.toLowerCase().includes(wanted));
 
+  // The list opens the moment a subject is picked, before its chapters have
+  // arrived: say so, rather than show a list that looks empty.
+  if (setup.chaptersLoading)
+    return (
+      <p role="status" className="px-3 py-4 text-muted-foreground">
+        Loading chapters…
+      </p>
+    );
+  if (setup.chaptersFailed)
+    return (
+      <div className="flex flex-col items-start gap-3 px-3 py-4">
+        <p>We couldn&apos;t load the chapters.</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="touch"
+          onClick={setup.retryCatalog}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+
   return (
     <>
       <Input
         aria-label="Find a chapter"
         placeholder="Find a chapter"
-        // Pinned while the chapters scroll under it, so it is always at hand.
-        className="sticky top-0 z-10 h-11 shrink-0 bg-background px-3 md:text-base"
+        className="h-11 shrink-0 px-3 md:text-base"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <OptionList legend="Chapter">
-        {chapters.map(({ chapter, number }) => (
-          <Option
-            key={chapter.id}
-            type="radio"
-            checked={setup.chosen?.chapterId === chapter.id}
-            onChange={() =>
-              setup.select({ type: "chapter", value: chapter.id })
-            }
-            onPick={onPick}
-          >
-            <span
-              className="label-mono w-5 shrink-0 opacity-60"
-              aria-hidden="true"
+      {/* Only the list scrolls, below the box: the box is see-through glass,
+          so chapters passing behind it would show through. */}
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <OptionList legend="Chapter">
+          {chapters.map(({ chapter, number }) => (
+            <Option
+              key={chapter.id}
+              type="radio"
+              checked={setup.chosen?.chapterId === chapter.id}
+              onChange={() =>
+                setup.select({ type: "chapter", value: chapter.id })
+              }
+              onPick={onPick}
             >
-              {number}
-            </span>
-            <span>{chapter.name}</span>
-          </Option>
-        ))}
-      </OptionList>
-      {chapters.length === 0 ? (
-        <p className="px-3 py-2 text-muted-foreground">
-          No chapter matches that.
-        </p>
-      ) : null}
+              <span
+                className="label-mono w-5 shrink-0 opacity-60"
+                aria-hidden="true"
+              >
+                {number}
+              </span>
+              <span>{chapter.name}</span>
+            </Option>
+          ))}
+        </OptionList>
+        {chapters.length === 0 ? (
+          <p className="px-3 py-2 text-muted-foreground">
+            No chapter matches that.
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }

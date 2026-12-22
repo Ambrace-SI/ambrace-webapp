@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { SUBJECTS_ASKED_KEY } from "@/components/app/subjects-prompt";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import type { Me, ProfileUpdate } from "@/types/profile";
 import { privateContentLeaks } from "./helpers/private-content";
@@ -39,10 +40,17 @@ const NEW_STUDENT: Me = {
   profile: null,
 };
 
+const SUBJECTS = [
+  { id: "mathematics", name: "Mathematics", streams: [] },
+  { id: "science", name: "Science", streams: [] },
+  { id: "sanskrit", name: "Sanskrit", streams: [] },
+];
+
 function saved(profile: ProfileUpdate): Me {
   return {
     user_id: "user-1",
     onboarding_complete: true,
+    curriculum: { catalog_version: "v1", subjects: SUBJECTS },
     profile: {
       class_level: null,
       board: null,
@@ -80,7 +88,16 @@ async function renderFlow(
   return user;
 }
 
+const EXTRAS = { name: "A little more, if you like" };
+
+/** From the subjects step, which follows the name and class, on to the last. */
+async function skipSubjects(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Skip for now" }));
+  await screen.findByRole("heading", EXTRAS);
+}
+
 beforeEach(() => {
+  localStorage.clear();
   router.replace.mockReset();
   saveProfile.mockReset();
   saveProfile.mockImplementation(async (profile: ProfileUpdate) =>
@@ -134,7 +151,7 @@ describe("step one: the name and the class", () => {
     expect(name.value).toBe("Kavya");
   });
 
-  test("continuing saves the name and class at once, then offers the extras", async () => {
+  test("continuing saves the name and class at once, then asks for the subjects", async () => {
     const user = await renderFlow();
 
     await user.type(
@@ -146,7 +163,9 @@ describe("step one: the name and the class", () => {
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await screen.findByRole("heading", {
+      name: "Which subjects do you study?",
+    });
     expect(saveProfile).toHaveBeenCalledWith({
       name: "Asha Rao",
       phone_number: "+919876543210",
@@ -245,7 +264,7 @@ describe("step two: the optional details", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
     saveProfile.mockClear();
     return user;
   }
@@ -290,6 +309,131 @@ describe("step two: the optional details", () => {
   });
 });
 
+describe("step three: the subjects", () => {
+  const heading = { name: "Which subjects do you study?" };
+
+  async function reachSubjects() {
+    localStorage.clear();
+    const user = await renderFlow();
+    await user.type(
+      screen.getByLabelText("What should we call you?"),
+      "Asha Rao",
+    );
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
+    await user.click(screen.getByRole("radio", { name: "9" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", heading);
+    saveProfile.mockClear();
+    return user;
+  }
+
+  test("it follows the class, offers that class's subjects and is counted", async () => {
+    await reachSubjects();
+
+    expect(screen.getByText("Step 3 of 4")).toBeTruthy();
+    expect(screen.getByText(/in Class 9/)).toBeTruthy();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(
+      (screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  test("continuing saves the ticks, moves on, and home will not ask again", async () => {
+    const user = await reachSubjects();
+
+    await user.click(screen.getByRole("checkbox", { name: "Science" }));
+    await user.click(screen.getByRole("checkbox", { name: "Mathematics" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByRole("heading", { name: "A little more, if you like" });
+    expect(screen.getByText("Step 4 of 4")).toBeTruthy();
+    expect(saveProfile).toHaveBeenCalledWith({
+      name: "Asha Rao",
+      phone_number: "+919876543210",
+      account_type: "student",
+      class_level: 9,
+      preferred_language: "en",
+      subject_ids: ["mathematics", "science"],
+    });
+    expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).not.toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  test("skipping saves nothing, moves on, and home will not ask again", async () => {
+    const user = await reachSubjects();
+
+    await user.click(screen.getByRole("button", { name: "Skip for now" }));
+
+    await screen.findByRole("heading", { name: "A little more, if you like" });
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).not.toBeNull();
+  });
+
+  test("the last step does not send the subjects again, and goes back to them", async () => {
+    const user = await reachSubjects();
+    await user.click(screen.getByRole("checkbox", { name: "Science" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { name: "A little more, if you like" });
+    saveProfile.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }));
+    expect(
+      (screen.getByRole("checkbox", { name: "Science" }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Skip for now" }));
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(saveProfile.mock.calls[0][0]).not.toHaveProperty("subject_ids");
+  });
+
+  test("unticking everything after saving can be saved too", async () => {
+    const user = await reachSubjects();
+    await user.click(screen.getByRole("checkbox", { name: "Science" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { name: "A little more, if you like" });
+    saveProfile.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }));
+    await user.click(screen.getByRole("checkbox", { name: "Science" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByRole("heading", { name: "A little more, if you like" });
+    expect(saveProfile.mock.calls[0][0].subject_ids).toEqual([]);
+  });
+
+  test("a failed save keeps the student on the step with their ticks", async () => {
+    const user = await reachSubjects();
+    saveProfile.mockRejectedValue(new Error("offline"));
+
+    await user.click(screen.getByRole("checkbox", { name: "Science" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByText(/couldn't save that/);
+    expect(screen.getByRole("heading", heading)).toBeTruthy();
+    expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).toBeNull();
+  });
+
+  test("changing the class afterwards clears ticks made for the old one", async () => {
+    const user = await reachSubjects();
+    await user.click(screen.getByRole("checkbox", { name: "Science" }));
+
+    await user.click(
+      screen.getByRole("button", { name: "Back to name and class" }),
+    );
+    await user.click(screen.getByRole("radio", { name: "10" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", heading);
+
+    expect(
+      (screen.getByRole("checkbox", { name: "Science" }) as HTMLInputElement)
+        .checked,
+    ).toBe(false);
+  });
+});
+
 test("a student who already has a profile is sent on to the app", async () => {
   await renderFlow(
     saved({
@@ -325,7 +469,7 @@ describe("details of the flow", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
   }
 
   test("while the profile is still loading, the steps wait", () => {
@@ -368,9 +512,9 @@ describe("details of the flow", () => {
   test("the step counter tells the student where they are", async () => {
     const user = await renderFlow();
 
-    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
     await fillBasics(user);
-    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 4 of 4")).toBeTruthy();
   });
 
   test("the second step greets the student by first name", async () => {
@@ -440,10 +584,24 @@ describe("details of the flow", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  test("each new step starts at its top, not where the last one was scrolled to", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const user = await renderFlow();
+    scrollIntoView.mockClear();
+
+    await fillBasics(user);
+
+    // Once for the subjects step, once for the last.
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
   test("going back keeps what was already entered", async () => {
     const user = await renderFlow();
     await fillBasics(user);
 
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }));
     await user.click(
       screen.getByRole("button", { name: "Back to name and class" }),
     );
@@ -481,7 +639,7 @@ describe("what analytics is told", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
     return user;
   }
 
@@ -499,11 +657,12 @@ describe("what analytics is told", () => {
   test("going back and continuing again does not complete onboarding twice", async () => {
     const user = await finishStepOne();
 
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }));
     await user.click(
       screen.getByRole("button", { name: "Back to name and class" }),
     );
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
 
     expect(saveProfile).toHaveBeenCalledTimes(2);
     expect(analytics.track.mock.calls).toEqual([
@@ -564,7 +723,7 @@ describe("the first question: who the account is for", () => {
   test("is asked before anything else, and says where to change it", async () => {
     await renderFlow(NEW_STUDENT, null);
 
-    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
     expect(screen.getByText(/change it later in Settings/)).toBeTruthy();
     for (const who of ["I'm a student", "I'm a teacher"]) {
       expect(
@@ -614,7 +773,7 @@ describe("the first question: who the account is for", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "A little more, if you like" });
+    await skipSubjects(user);
 
     await user.click(screen.getByRole("button", { name: "Finish" }));
 

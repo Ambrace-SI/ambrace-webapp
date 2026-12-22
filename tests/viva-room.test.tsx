@@ -273,8 +273,17 @@ describe("starting a viva", () => {
       topic: "Cell",
       voice_name: "Puck",
       session_type: "viva",
-      curriculum_selection: SELECTION,
+      // IDs only: the server names the chapter from its own catalog.
+      curriculum_scope: {
+        subject_id: "science",
+        chapter_id: "cell",
+        topic_ids: [],
+        custom_topics: [],
+      },
     });
+    expect(startVivaSession.mock.calls[0][0]).not.toHaveProperty(
+      "curriculum_selection",
+    );
   });
 
   test("shows that it is starting while the session is created", async () => {

@@ -1,6 +1,9 @@
 /** Mirrors the backend's set-viva contract (ambrace-backend/app/schemas/assignment.py). */
 
-import type { CurriculumSelection } from "@/lib/curriculum/types";
+import type {
+  CurriculumScope,
+  CurriculumSelection,
+} from "@/lib/curriculum/types";
 import type { StageCounts, VivaFeedback } from "@/types/viva";
 
 /** A viva set for a group, as its owner sees it. */
@@ -16,7 +19,8 @@ export type Assignment = {
 };
 
 export type AssignmentCreate = {
-  curriculum_selection: CurriculumSelection;
+  /** Catalog IDs only: the backend names the chapters itself. */
+  curriculum_scope: CurriculumScope;
   due_on?: string | null;
 };
 
