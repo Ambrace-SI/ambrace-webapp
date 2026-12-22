@@ -16,6 +16,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { SubjectPicker } from "@/components/app/subject-picker";
+import { rememberSubjectsAsked } from "@/components/app/subjects-prompt";
 import { Logo } from "@/components/brand/logo";
 import { Orbit } from "@/components/brand/orbit";
 import { ChoiceChips } from "@/components/forms/choice-chips";
@@ -53,9 +55,10 @@ import {
   LANGUAGES,
   isEducator,
   type AccountType,
+  type Me,
 } from "@/types/profile";
 
-type Step = "who" | "basics" | "extras";
+type Step = "who" | "basics" | "subjects" | "extras";
 
 type Who = {
   accountType: AccountType;
@@ -109,9 +112,10 @@ const SAVE_FAILED =
  * The first conversation with a new student.
  *
  * It asks for the two things a viva cannot start without, a name and a class,
- * and saves them the moment they are given. Everything else is on a second,
- * clearly optional step with a skip button as easy to reach as the finish
- * button, so nobody is held up by a question they would rather not answer.
+ * and saves them the moment they are given. Everything else is optional, with
+ * a skip button as easy to reach as the button that moves on, so nobody is
+ * held up by a question they would rather not answer: first the subjects they
+ * study, which the saved class brings with it, then their board and school.
  *
  * The screen is Paper (light): the student has arrived, and this is their
  * workspace. Ember appears here for the first time, on the one button that
@@ -133,13 +137,27 @@ export function OnboardingFlow() {
       </div>
     );
   }
-  return <OnboardingSteps arrivedOnboarded={me.onboarding_complete} />;
+  return (
+    <OnboardingSteps
+      arrivedOnboarded={me.onboarding_complete}
+      subjects={me.curriculum?.subjects ?? NO_SUBJECTS}
+      subjectsSaved={Boolean(me.profile?.subject_ids?.length)}
+    />
+  );
 }
+
+const NO_SUBJECTS: NonNullable<Me["curriculum"]>["subjects"] = [];
 
 function OnboardingSteps({
   arrivedOnboarded: onboardedNow,
+  subjects,
+  subjectsSaved,
 }: {
+  /** Whether a list is already saved: then an empty one can be saved over it. */
+  subjectsSaved: boolean;
   arrivedOnboarded: boolean;
+  /** The subjects of the class just saved; none until it has been. */
+  subjects: NonNullable<Me["curriculum"]>["subjects"];
 }) {
   const router = useRouter();
   const save = useSaveProfile();
@@ -184,9 +202,13 @@ function OnboardingSteps({
   }
 
   /** Saves the draft. Returns what was saved, or null if it could not be. */
-  async function send(includeOptional: boolean) {
+  async function send(includeOptional: boolean, subjectIds?: string[]) {
     setFormError(undefined);
-    const update = toProfileUpdate(draft, { includeOptional });
+    const update = {
+      ...toProfileUpdate(draft, { includeOptional }),
+      // Left out, the saved subjects stay as they are.
+      ...(subjectIds ? { subject_ids: subjectIds } : null),
+    };
     try {
       await save.mutateAsync(update);
       return update;
@@ -220,7 +242,19 @@ function OnboardingSteps({
     }
     // An educator's school and board belong to their groups, not to them.
     if (isEducator(saved.account_type)) router.replace(TEACH_PATH);
-    else setStep("extras");
+    else setStep("subjects");
+  }
+
+  /** The subjects step is over, answered or skipped: home need not ask. */
+  function leaveSubjects() {
+    rememberSubjectsAsked();
+    setFormError(undefined);
+    setStep("extras");
+  }
+
+  async function submitSubjects(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (await send(false, draft.subjectIds)) leaveSubjects();
   }
 
   async function submitExtras(event: SubmitEvent<HTMLFormElement>) {
@@ -238,7 +272,19 @@ function OnboardingSteps({
   }
 
   const educator = isEducator(draft.accountType);
-  const stepNumber = step === "who" ? 1 : step === "basics" ? 2 : 3;
+  const steps: Step[] = educator
+    ? ["who", "basics"]
+    : ["who", "basics", "subjects", "extras"];
+  const stepNumber = steps.indexOf(step) + 1;
+
+  // A step is read from its heading. Without this a long step left scrolled
+  // down would open the next one part-way through.
+  const top = useRef<HTMLDivElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) firstStep.current = false;
+    else top.current?.scrollIntoView?.({ block: "start" });
+  }, [step]);
 
   if (arrivedOnboarded) {
     return (
@@ -249,11 +295,14 @@ function OnboardingSteps({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div
+      ref={top}
+      className="flex min-h-dvh flex-col bg-background text-foreground"
+    >
       <header className="flex items-center justify-between px-6 py-6 sm:px-10">
         <Logo surface="theme" priority />
         <p className="label-mono text-muted-foreground" aria-live="polite">
-          Step {stepNumber} of {educator ? 2 : 3}
+          Step {stepNumber} of {steps.length}
         </p>
       </header>
 
@@ -328,7 +377,8 @@ function OnboardingSteps({
                   options={CLASS_OPTIONS}
                   value={draft.classLevel}
                   onChange={(classLevel) => {
-                    update({ classLevel });
+                    // Subjects belong to a class: another class, a clean list.
+                    update({ classLevel, subjectIds: [] });
                     setErrors((current) => ({
                       ...current,
                       classLevel: undefined,
@@ -369,6 +419,69 @@ function OnboardingSteps({
                 }}
               >
                 Back
+              </BackButton>
+            </form>
+          ) : step === "subjects" ? (
+            <form
+              onSubmit={submitSubjects}
+              noValidate
+              className="flex flex-col gap-8"
+            >
+              <div className="flex flex-col gap-3">
+                <h1 className="text-4xl font-light tracking-tight">
+                  Which subjects do you study?
+                </h1>
+                <p className="text-muted-foreground">
+                  Tick the ones you take in Class {draft.classLevel}, and home
+                  will show only those. Most students have five or six. You can
+                  change them anytime in Settings.
+                </p>
+              </div>
+
+              {formError ? (
+                <FormMessage tone="error">{formError}</FormMessage>
+              ) : null}
+
+              <SubjectPicker
+                inline
+                subjects={subjects}
+                value={draft.subjectIds}
+                onChange={(subjectIds) => update({ subjectIds })}
+              />
+
+              {/* The list can be long, so the way forward stays in reach. */}
+              <div className="sticky bottom-0 -mx-6 flex flex-col gap-3 border-t border-border bg-background px-6 pt-4 pb-4 sm:-mx-10 sm:px-10">
+                <SubmitButton
+                  variant="ember"
+                  pending={save.isPending}
+                  pendingLabel="Saving…"
+                  disabled={
+                    (!draft.subjectIds.length && !subjectsSaved) ||
+                    save.isPending
+                  }
+                >
+                  Continue
+                </SubmitButton>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="touch"
+                  className="w-full"
+                  disabled={save.isPending}
+                  onClick={leaveSubjects}
+                >
+                  Skip for now
+                </Button>
+              </div>
+
+              <BackButton
+                disabled={save.isPending}
+                onClick={() => {
+                  setFormError(undefined);
+                  setStep("basics");
+                }}
+              >
+                Back to name and class
               </BackButton>
             </form>
           ) : (
@@ -452,10 +565,10 @@ function OnboardingSteps({
                 disabled={save.isPending}
                 onClick={() => {
                   setFormError(undefined);
-                  setStep("basics");
+                  setStep("subjects");
                 }}
               >
-                Back to name and class
+                Back to subjects
               </BackButton>
             </form>
           )}

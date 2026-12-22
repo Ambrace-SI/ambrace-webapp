@@ -1,41 +1,30 @@
-/** Reserved for a future rating scheme; null means unrated, not easy. */
-export type DifficultyLevel = string | null;
 /** A suggested catalog topic; students can also supply their own session topics. */
 export interface CurriculumTopic {
   id: string;
   name: string;
-  difficultyLevel: DifficultyLevel;
 }
 /** One catalog chapter; an empty topics list still allows entire-chapter assessment. */
 export interface CurriculumChapter {
   id: string;
   name: string;
-  difficultyLevel: DifficultyLevel;
   topics: readonly CurriculumTopic[];
 }
-/** A class-specific subject. Empty chapters make it visible but unavailable for selection. */
+/** A subject of one class. Its chapters are fetched when it is opened. */
 export interface CurriculumSubject {
   id: string;
   name: string;
-  chapters: readonly CurriculumChapter[];
-}
-/** The subject catalog for one supported school class, from 5 through 12. */
-export interface CurriculumClass {
-  id: string;
-  classLevel: number;
-  subjects: readonly CurriculumSubject[];
+  /** Which of science, commerce and humanities take it; empty below Class 11. */
+  streams: readonly string[];
 }
 /**
- * Resolved selection shared by the webapp and backend API.
- * New vivas contain exactly one chapter; empty topics means the entire chapter.
- * The webapp resolves names from its catalog and sends them to the backend
- * as the session curriculum snapshot. The backend does not verify catalog membership.
- * Catalog identity describes a dataset revision, not an official textbook edition.
- * Difficulty is kept in the catalog and is not sent to the session.
+ * What a viva covers, with names, as the backend stores and returns it.
+ * The webapp builds one from the catalog to show the choice and sends only
+ * its IDs (see toScope): the backend supplies every name itself.
  */
 export interface CurriculumSelection {
-  catalog_id: string;
-  catalog_version: string;
+  /** Set by the backend on what it stores; absent on a choice not yet sent. */
+  catalog_id?: string;
+  catalog_version?: string;
   class_level: number;
   subject_id: string;
   subject_name: string;
@@ -44,4 +33,11 @@ export interface CurriculumSelection {
     name: string;
     topics: { id: string; name: string }[];
   }[];
+}
+/** The request shape: one chapter as catalog IDs, plus the student's own topics. */
+export interface CurriculumScope {
+  subject_id: string;
+  chapter_id: string;
+  topic_ids: string[];
+  custom_topics: string[];
 }

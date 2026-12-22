@@ -15,6 +15,7 @@ import { ChoiceBar } from "@/components/viva/choice-bar";
 import { track } from "@/lib/analytics/events";
 import { httpStatus } from "@/lib/api/errors";
 import { GROUP_ID_PARAM, TEACH_PATH, teachGroupPath } from "@/lib/auth/routes";
+import { toScope } from "@/lib/curriculum/selection";
 import { useCreateAssignment, useGroup } from "@/lib/groups/use-groups";
 import { useVivaSetup } from "@/lib/hooks/use-viva-setup";
 import type { GroupDetail } from "@/types/groups";
@@ -140,7 +141,7 @@ function AssignForm({
     setFailed(undefined);
     try {
       await create.mutateAsync({
-        curriculum_selection: selection,
+        curriculum_scope: toScope(selection),
         due_on: dueOn || null,
       });
       const chapter = selection.chapters[0];
@@ -181,7 +182,16 @@ function AssignForm({
       {failed ? <FormMessage tone="error">{failed}</FormMessage> : null}
       {setup.catalog === "failed" ? (
         <FormMessage tone="error">
-          We couldn&apos;t load the subjects for Class {classLevel}.
+          <p>We couldn&apos;t load the syllabus for Class {classLevel}.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            className="mt-3"
+            onClick={setup.retryCatalog}
+          >
+            Try again
+          </Button>
         </FormMessage>
       ) : null}
       <ChoiceBar

@@ -76,7 +76,15 @@ Deliberate changes since Veenoe:
   language.
 
 Also ported from Veenoe but not checksummed: `lib/api/`, `lib/curriculum/`,
-`lib/analytics/posthog.ts`, `types/viva.ts` and `data/curriculum/`.
+`lib/analytics/posthog.ts` and `types/viva.ts`.
+
+The syllabus (subjects, chapters, topics) comes from the backend (AMBRACE-125):
+a student's subject list arrives with `GET /me`, and a subject's chapters are
+fetched when it is opened (`lib/hooks/use-viva-setup.ts`). The chapters'
+address carries the catalog version, so the browser keeps them until new
+content is released. A viva covers one chapter, sent as IDs
+(`curriculum_scope`): its topics, and topics the student types themselves. The
+app bundles no catalog; the tests use a small one in `tests/helpers/`.
 
 ## Checks
 

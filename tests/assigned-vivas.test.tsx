@@ -72,6 +72,7 @@ const groupsApi = vi.hoisted(() => ({
   deleteGroup: vi.fn(),
 }));
 vi.mock("@/lib/groups/api", () => groupsApi);
+vi.mock("@/lib/api/curriculum", () => import("./helpers/catalog-api"));
 
 const TEACHER: Me = {
   user_id: "teacher",
@@ -288,7 +289,9 @@ describe("setting a viva", () => {
     await user.click(subject);
     await user.click(screen.getByRole("radio", { name: "Science" }));
     await user.click(
-      screen.getByRole("radio", { name: /Cell: The Building Block of Life/ }),
+      await screen.findByRole("radio", {
+        name: /Cell: The Building Block of Life/,
+      }),
     );
   }
 
@@ -311,10 +314,15 @@ describe("setting a viva", () => {
     const [groupId, body] = groupsApi.createAssignment.mock.calls[0];
     expect(groupId).toBe("g1");
     expect(body.due_on).toBeNull();
-    expect(body.curriculum_selection).toMatchObject({
-      class_level: 9,
-      subject_id: "science",
-      chapters: [{ name: "Cell: The Building Block of Life" }],
+    // IDs only: the server names the chapter from its own catalog.
+    expect(body).toEqual({
+      due_on: null,
+      curriculum_scope: {
+        subject_id: "science",
+        chapter_id: "ch-02-cell-the-building-block-of-life",
+        topic_ids: [],
+        custom_topics: [],
+      },
     });
     expect(analytics.track).toHaveBeenCalledWith(
       "assignment_created",
