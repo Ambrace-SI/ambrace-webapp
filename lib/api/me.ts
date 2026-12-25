@@ -1,4 +1,4 @@
-import type { Me, ProfileUpdate } from "@/types/profile";
+import type { Consent, Me, ProfileUpdate } from "@/types/profile";
 
 import api from "./axios";
 
@@ -19,6 +19,12 @@ export async function getMe(): Promise<Me> {
 /** Creates the profile at onboarding, or replaces it when the student edits it. */
 export async function saveProfile(profile: ProfileUpdate): Promise<Me> {
   const response = await api.put<Me>(ME_PATH, profile);
+  return response.data;
+}
+
+/** Records the consent and nothing else, so an old copy of the profile is safe. */
+export async function saveConsent(consent: Consent): Promise<Me> {
+  const response = await api.post<Me>(`${ME_PATH}/consent`, consent);
   return response.data;
 }
 

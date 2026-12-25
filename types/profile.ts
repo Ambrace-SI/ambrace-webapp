@@ -60,6 +60,13 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 /** The consent wording on screen, as the backend's ConsentVersion names it. */
 export const CONSENT_VERSION = "2026-12";
 
+/** The box ticked by someone who already has a profile. */
+export type Consent = {
+  /** Whose sentence was on screen: students and teachers agree to different ones. */
+  account_type: AccountType;
+  consent_version: typeof CONSENT_VERSION;
+};
+
 /** Only null counts: a backend from before consent does not send the field. */
 export function owesConsent(profile: Profile): boolean {
   return (
@@ -105,7 +112,7 @@ export type ProfileUpdate = {
   preferred_language?: VivaLanguage;
   /** Left out, the saved subjects are kept. */
   subject_ids?: string[];
-  /** Sent when the consent box is ticked. Left out, the saved consent is kept. */
+  /** Sent by onboarding, once its box is ticked. Never changes a saved consent. */
   consent_version?: typeof CONSENT_VERSION;
 };
 

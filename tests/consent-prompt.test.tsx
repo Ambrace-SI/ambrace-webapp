@@ -5,13 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ConsentPrompt } from "@/components/app/consent-prompt";
-import type { Me, Profile, ProfileUpdate } from "@/types/profile";
+import type { Me, Profile } from "@/types/profile";
 
-const saveProfile = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api/me", () => ({
-  getMe: () => new Promise(() => undefined),
-  saveProfile,
+const { getMe, saveConsent } = vi.hoisted(() => ({
+  getMe: vi.fn(),
+  saveConsent: vi.fn(),
 }));
+vi.mock("@/lib/api/me", () => ({ getMe, saveConsent }));
 const leaveAmbrace = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/app/sign-out", () => ({ leaveAmbrace }));
 
@@ -30,16 +30,17 @@ const OLD_PROFILE: Profile = {
   updated_at: "2026-11-01T10:00:00Z",
 };
 
+const meWith = (changes: Partial<Profile>): Me => ({
+  user_id: "user-1",
+  onboarding_complete: true,
+  profile: { ...OLD_PROFILE, ...changes },
+});
+
 function renderPrompt(changes: Partial<Profile> = {}) {
-  const me: Me = {
-    user_id: "user-1",
-    onboarding_complete: true,
-    profile: { ...OLD_PROFILE, ...changes },
-  };
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity } },
   });
-  client.setQueryData(["me"], me);
+  client.setQueryData(["me"], meWith(changes));
   render(
     <QueryClientProvider client={client}>
       <ConsentPrompt />
@@ -52,16 +53,10 @@ const prompt = () =>
   screen.queryByRole("dialog", { name: "Before you carry on" });
 
 beforeEach(() => {
-  saveProfile.mockReset();
-  saveProfile.mockImplementation(async (request: ProfileUpdate) => ({
-    user_id: "user-1",
-    onboarding_complete: true,
-    profile: {
-      ...OLD_PROFILE,
-      ...request,
-      consent_at: "2026-12-25T10:00:00Z",
-    },
-  }));
+  getMe.mockReset();
+  getMe.mockReturnValue(new Promise(() => undefined));
+  saveConsent.mockReset();
+  saveConsent.mockResolvedValue(meWith({ consent_at: "2026-12-25T10:00:00Z" }));
 });
 afterEach(cleanup);
 
@@ -88,31 +83,42 @@ test.each([
   expect(prompt()).toBeNull();
 });
 
-test("ticking and continuing sends the profile as it was, and closes", async () => {
+test("ticking and continuing sends the consent alone, and closes", async () => {
   const user = renderPrompt();
 
   await user.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.getByText("Tick the box to continue.")).toBeTruthy();
-  expect(saveProfile).not.toHaveBeenCalled();
+  expect(saveConsent).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Continue" }));
 
   await waitFor(() => expect(prompt()).toBeNull());
-  expect(saveProfile.mock.calls[0][0]).toEqual({
-    name: "Asha Rao",
-    phone_number: "+919876543210",
+  // Never the profile: this copy may be older than one saved on a phone.
+  expect(saveConsent).toHaveBeenCalledExactlyOnceWith({
     account_type: "student",
-    class_level: 9,
-    board: "CBSE",
-    school_name: null,
-    school_address: null,
     consent_version: "2026-12",
   });
 });
 
-test("a failed save says so and keeps the window open", async () => {
-  saveProfile.mockRejectedValue(new Error("offline"));
+test("if the account became a teacher's elsewhere, that sentence is asked, unticked", async () => {
+  saveConsent.mockRejectedValue(new Error("409"));
+  getMe.mockResolvedValue(
+    meWith({ account_type: "teacher", class_level: null }),
+  );
+  const user = renderPrompt();
+
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+
+  const box = await screen.findByRole<HTMLInputElement>("checkbox", {
+    name: "I'm 18 or older, and I agree to the Privacy policy.",
+  });
+  expect(box.checked).toBe(false);
+});
+
+test("a failed save says so, keeps the window open, and can be tried again", async () => {
+  saveConsent.mockRejectedValue(new Error("offline"));
   const user = renderPrompt();
 
   await user.click(screen.getByRole("checkbox"));
@@ -120,6 +126,10 @@ test("a failed save says so and keeps the window open", async () => {
 
   expect(await screen.findByText(/couldn't save that/)).toBeTruthy();
   expect(prompt()).toBeTruthy();
+
+  saveConsent.mockResolvedValue(meWith({ consent_at: "2026-12-25T10:00:00Z" }));
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(prompt()).toBeNull());
 });
 
 test("signing out is the way to leave without agreeing", async () => {

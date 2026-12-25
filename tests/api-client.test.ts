@@ -22,6 +22,7 @@ import {
   DELETE_ACCOUNT_TIMEOUT_MS,
   deleteMe,
   getMe,
+  saveConsent,
   saveProfile,
 } from "@/lib/api/me";
 import type { ConcludeVivaRequest, VivaStartRequest } from "@/types/viva";
@@ -159,6 +160,26 @@ describe("a call refused as signed out", () => {
 });
 
 describe("profile calls", () => {
+  test("consent is posted on its own", async () => {
+    answer(200, {
+      user_id: "user-1",
+      onboarding_complete: true,
+      profile: null,
+    });
+    const consent = {
+      account_type: "student",
+      consent_version: "2026-12",
+    } as const;
+
+    await saveConsent(consent);
+
+    expect(sent[0]).toMatchObject({
+      method: "post",
+      url: "/api/v1/me/consent",
+      body: consent,
+    });
+  });
+
   test("reading and saving use /api/v1/me", async () => {
     answer(200, {
       user_id: "user-1",

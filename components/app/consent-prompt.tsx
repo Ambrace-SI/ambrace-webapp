@@ -10,12 +10,12 @@ import { FormMessage, SubmitButton } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { leaveAmbrace } from "@/lib/app/sign-out";
-import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
+import { useMe, useSaveConsent } from "@/lib/hooks/use-me";
 import {
-  draftFromProfile,
-  toProfileUpdate,
-} from "@/lib/onboarding/profile-form";
-import { CONSENT_VERSION, owesConsent, type Profile } from "@/types/profile";
+  CONSENT_VERSION,
+  owesConsent,
+  type AccountType,
+} from "@/types/profile";
 
 /**
  * Asks an account from before the consent box existed, or one that has just
@@ -37,45 +37,42 @@ export function ConsentPrompt() {
         onEscapeKeyDown={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
       >
-        {wanted ? <ConsentForm profile={profile} /> : null}
+        {wanted ? (
+          // A new account type is a new sentence: it starts unticked.
+          <ConsentForm
+            key={profile.account_type}
+            accountType={profile.account_type}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ConsentForm({ profile }: { profile: Profile }) {
-  const save = useSaveProfile();
+function ConsentForm({ accountType }: { accountType: AccountType }) {
+  const save = useSaveConsent();
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string>();
-  const [failed, setFailed] = useState(false);
 
-  async function submit(event: SubmitEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!checked) return setError(CONSENT_MISSING);
-    setFailed(false);
-    try {
-      const request = toProfileUpdate(draftFromProfile(profile), {
-        includeOptional: true,
-      });
-      // The language may have been changed on the phone meanwhile: left out,
-      // the server keeps the saved one.
-      delete request.preferred_language;
-      await save.mutateAsync({ ...request, consent_version: CONSENT_VERSION });
-    } catch {
-      setFailed(true);
-    }
+    save.mutate({
+      account_type: accountType,
+      consent_version: CONSENT_VERSION,
+    });
   }
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
       <DialogTitle>Before you carry on</DialogTitle>
-      {failed ? (
+      {save.isError ? (
         <FormMessage tone="error">
           We couldn&apos;t save that. Check your connection and try again.
         </FormMessage>
       ) : null}
       <ConsentField
-        accountType={profile.account_type}
+        accountType={accountType}
         checked={checked}
         onChange={(next) => {
           setChecked(next);
