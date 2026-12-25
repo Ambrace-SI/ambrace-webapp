@@ -17,6 +17,7 @@ import {
   draftFromProfile,
   toProfileUpdate,
 } from "@/lib/onboarding/profile-form";
+import { owesConsent } from "@/types/profile";
 
 /** Set once this browser has asked, whatever the answer was. */
 export const SUBJECTS_ASKED_KEY = "ambrace:subjects-asked";
@@ -45,7 +46,7 @@ export function rememberSubjectsAsked() {
  * asked during onboarding instead, so this is for those who joined before the
  * question existed. It is optional:
  * Skip keeps every subject on offer, and the list can be set or changed later
- * in Settings. It waits until the phone number has been given, and while
+ * in Settings. It waits until the phone number and consent have been given, and while
  * Settings is open, so two windows never arrive on top of each other.
  */
 export function SubjectsPrompt() {
@@ -63,6 +64,7 @@ export function SubjectsPrompt() {
     !settingsOpen &&
     profile?.account_type === "student" &&
     Boolean(profile.phone_number) &&
+    !owesConsent(profile) &&
     !profile.subject_ids?.length &&
     subjects.length > 0 &&
     !alreadyAsked();

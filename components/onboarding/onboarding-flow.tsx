@@ -22,6 +22,10 @@ import { Logo } from "@/components/brand/logo";
 import { Orbit } from "@/components/brand/orbit";
 import { ChoiceChips } from "@/components/forms/choice-chips";
 import {
+  CONSENT_MISSING,
+  ConsentField,
+} from "@/components/forms/consent-field";
+import {
   FormMessage,
   SubmitButton,
   TextAreaField,
@@ -52,10 +56,12 @@ import {
   BOARDS,
   BOARD_LABELS,
   CLASS_LEVELS,
+  CONSENT_VERSION,
   LANGUAGES,
   isEducator,
   type AccountType,
   type Me,
+  type ProfileUpdate,
 } from "@/types/profile";
 
 type Step = "who" | "basics" | "subjects" | "extras";
@@ -112,14 +118,11 @@ const SAVE_FAILED =
  * The first conversation with a new student.
  *
  * It asks for the two things a viva cannot start without, a name and a class,
- * and saves them the moment they are given. Everything else is optional, with
- * a skip button as easy to reach as the button that moves on, so nobody is
- * held up by a question they would rather not answer: first the subjects they
- * study, which the saved class brings with it, then their board and school.
- *
- * The screen is Paper (light): the student has arrived, and this is their
- * workspace. Ember appears here for the first time, on the one button that
- * moves them forward.
+ * and saves them the moment they are given, once the consent box under them is
+ * ticked. Everything else is optional, with a skip button as easy to reach as
+ * the button that moves on, so nobody is held up by a question they would
+ * rather not answer: first the subjects they study, which the saved class
+ * brings with it, then their board and school.
  */
 export function OnboardingFlow() {
   const { data: me } = useMe();
@@ -172,6 +175,8 @@ function OnboardingSteps({
   const [draft, setDraft] = useState<ProfileDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [formError, setFormError] = useState<string>();
+  const [consented, setConsented] = useState(false);
+  const [consentError, setConsentError] = useState<string>();
   const [nameTouched, setNameTouched] = useState(false);
 
   useEffect(() => {
@@ -204,10 +209,12 @@ function OnboardingSteps({
   /** Saves the draft. Returns what was saved, or null if it could not be. */
   async function send(includeOptional: boolean, subjectIds?: string[]) {
     setFormError(undefined);
-    const update = {
+    const update: ProfileUpdate = {
       ...toProfileUpdate(draft, { includeOptional }),
       // Left out, the saved subjects stay as they are.
       ...(subjectIds ? { subject_ids: subjectIds } : null),
+      // Nothing is saved before the box is ticked (see submitBasics).
+      consent_version: CONSENT_VERSION,
     };
     try {
       await save.mutateAsync(update);
@@ -229,7 +236,8 @@ function OnboardingSteps({
     const problems = validateRequired(draft);
     setErrors(problems);
     setNameTouched(true);
-    if (hasErrors(problems)) return;
+    setConsentError(consented ? undefined : CONSENT_MISSING);
+    if (hasErrors(problems) || !consented) return;
     const saved = await send(false);
     if (!saved) return;
     if (!completionCounted.current) {
@@ -317,6 +325,9 @@ function OnboardingSteps({
                   classLevel: null,
                 });
                 setErrors({});
+                // Students and teachers agree to different sentences.
+                if (who.accountType !== draft.accountType) setConsented(false);
+                setConsentError(undefined);
                 setStep("basics");
               }}
             />
@@ -402,6 +413,16 @@ function OnboardingSteps({
                   hint="Your examiner will talk with you in this language. You can mix Hindi and English while you answer, and change it anytime in Settings."
                 />
               )}
+
+              <ConsentField
+                accountType={draft.accountType}
+                checked={consented}
+                onChange={(checked) => {
+                  setConsented(checked);
+                  setConsentError(undefined);
+                }}
+                error={consentError}
+              />
 
               <SubmitButton
                 variant="ember"

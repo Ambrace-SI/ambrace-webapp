@@ -88,6 +88,16 @@ async function renderFlow(
   return user;
 }
 
+const CONSENT = /I'm 18 or older/;
+
+/** Ticks the consent box under the filled-in details, and saves them. */
+async function agreeAndSave(user: ReturnType<typeof userEvent.setup>) {
+  const box = screen.getByRole("checkbox", { name: CONSENT });
+  // Still ticked for someone who went back.
+  if (!(box as HTMLInputElement).checked) await user.click(box);
+  await user.click(screen.getByRole("button", { name: /^(Continue|Finish)$/ }));
+}
+
 const EXTRAS = { name: "A little more, if you like" };
 
 /** From the subjects step, which follows the name and class, on to the last. */
@@ -161,7 +171,7 @@ describe("step one: the name and the class", () => {
 
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
 
     await screen.findByRole("heading", {
       name: "Which subjects do you study?",
@@ -170,6 +180,7 @@ describe("step one: the name and the class", () => {
       name: "Asha Rao",
       phone_number: "+919876543210",
       account_type: "student",
+      consent_version: "2026-12",
       class_level: 9,
       preferred_language: "en",
     });
@@ -190,7 +201,7 @@ describe("step one: the name and the class", () => {
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
     await user.click(screen.getByRole("radio", { name: "Hinglish" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
 
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
     expect(saveProfile.mock.calls[0][0]).toMatchObject({
@@ -207,7 +218,7 @@ describe("step one: the name and the class", () => {
 
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
 
     await screen.findByText(/couldn't save that/);
     expect(
@@ -217,6 +228,59 @@ describe("step one: the name and the class", () => {
     expect(
       screen.getByRole("radio", { name: "9" }).getAttribute("aria-checked"),
     ).toBe("true");
+  });
+});
+
+describe("the consent box", () => {
+  const box = () =>
+    screen.getByRole("checkbox", { name: CONSENT }) as HTMLInputElement;
+
+  async function fillDetails(who = "I'm a student") {
+    const user = await renderFlow(NEW_STUDENT, who);
+    await user.type(screen.getByLabelText("What should we call you?"), "Asha");
+    await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
+    if (who === "I'm a student")
+      await user.click(screen.getByRole("radio", { name: "9" }));
+    return user;
+  }
+
+  test("sits under the details, starts empty, and nothing is saved until it is ticked", async () => {
+    const user = await fillDetails();
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
+    expect(box().checked).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Tick the box to continue.")).toBeTruthy();
+    expect(saveProfile).not.toHaveBeenCalled();
+
+    await user.click(box());
+    expect(screen.queryByText("Tick the box to continue.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
+    expect(saveProfile.mock.calls[0][0].consent_version).toBe("2026-12");
+  });
+
+  test("a student vouches for a parent's agreement, a teacher only for their age", async () => {
+    const user = await fillDetails();
+    expect(box().labels![0].textContent).toBe(
+      "I'm 18 or older, or my parent or guardian agrees to me using Ambrace. I agree to the Privacy policy.",
+    );
+    await user.click(box());
+
+    // The other sentence has not been agreed to, so the tick does not carry over.
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: /I'm a teacher/ }));
+    expect(box().checked).toBe(false);
+    expect(box().labels![0].textContent).toBe(
+      "I'm 18 or older, and I agree to the Privacy policy.",
+    );
+  });
+
+  test("the policy opens beside the form, so nothing typed is lost", async () => {
+    await fillDetails("I'm a teacher");
+    const link = screen.getByRole("link", { name: "Privacy policy" });
+    expect(link.getAttribute("href")).toBe("https://ambrace.in/privacy/");
+    expect(link.getAttribute("target")).toBe("_blank");
   });
 });
 
@@ -247,7 +311,7 @@ describe("the WhatsApp number", () => {
       screen.getByLabelText("WhatsApp / phone number"),
       "7400 123456",
     );
-    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await agreeAndSave(user);
 
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
     expect(saveProfile.mock.calls[0][0].phone_number).toBe("+447400123456");
@@ -263,7 +327,7 @@ describe("step two: the optional details", () => {
     );
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await skipSubjects(user);
     saveProfile.mockClear();
     return user;
@@ -290,6 +354,7 @@ describe("step two: the optional details", () => {
       name: "Asha Rao",
       phone_number: "+919876543210",
       account_type: "student",
+      consent_version: "2026-12",
       class_level: 9,
       preferred_language: "en",
       board: "ICSE",
@@ -321,7 +386,7 @@ describe("step three: the subjects", () => {
     );
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await screen.findByRole("heading", heading);
     saveProfile.mockClear();
     return user;
@@ -352,6 +417,7 @@ describe("step three: the subjects", () => {
       name: "Asha Rao",
       phone_number: "+919876543210",
       account_type: "student",
+      consent_version: "2026-12",
       class_level: 9,
       preferred_language: "en",
       subject_ids: ["mathematics", "science"],
@@ -424,7 +490,7 @@ describe("step three: the subjects", () => {
       screen.getByRole("button", { name: "Back to name and class" }),
     );
     await user.click(screen.getByRole("radio", { name: "10" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await screen.findByRole("heading", heading);
 
     expect(
@@ -468,7 +534,7 @@ describe("details of the flow", () => {
     );
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await skipSubjects(user);
   }
 
@@ -545,7 +611,7 @@ describe("details of the flow", () => {
 
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
 
     await screen.findByText(/Your session has ended/);
   });
@@ -638,7 +704,7 @@ describe("what analytics is told", () => {
     );
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await skipSubjects(user);
     return user;
   }
@@ -661,7 +727,7 @@ describe("what analytics is told", () => {
     await user.click(
       screen.getByRole("button", { name: "Back to name and class" }),
     );
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await skipSubjects(user);
 
     expect(saveProfile).toHaveBeenCalledTimes(2);
@@ -682,7 +748,7 @@ describe("what analytics is told", () => {
     );
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await screen.findByRole("alert");
 
     expect(analytics.track).not.toHaveBeenCalled();
@@ -744,13 +810,14 @@ describe("the first question: who the account is for", () => {
       "Meera Sharma",
     );
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
-    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await agreeAndSave(user);
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/teach"));
     expect(saveProfile).toHaveBeenCalledWith({
       name: "Meera Sharma",
       phone_number: "+919876543210",
       account_type: "teacher",
+      consent_version: "2026-12",
     });
   });
 
@@ -772,7 +839,7 @@ describe("the first question: who the account is for", () => {
     await user.type(screen.getByLabelText("What should we call you?"), "Riya");
     await user.type(screen.getByLabelText("WhatsApp / phone number"), PHONE);
     await user.click(screen.getByRole("radio", { name: "9" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await agreeAndSave(user);
     await skipSubjects(user);
 
     await user.click(screen.getByRole("button", { name: "Finish" }));
