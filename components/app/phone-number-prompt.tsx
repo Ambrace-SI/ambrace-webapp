@@ -7,10 +7,10 @@ import { PhoneField } from "@/components/forms/phone-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { leaveAmbrace } from "@/lib/app/sign-out";
-import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
+import { useChangeProfile, useMe } from "@/lib/hooks/use-me";
 import {
   draftFromProfile,
-  toProfileUpdate,
+  toE164,
   validateRequired,
 } from "@/lib/onboarding/profile-form";
 import type { Profile } from "@/types/profile";
@@ -46,7 +46,7 @@ export function PhoneNumberPrompt() {
 }
 
 function PhoneNumberForm({ profile }: { profile: Profile }) {
-  const save = useSaveProfile();
+  const save = useChangeProfile();
   const [draft, setDraft] = useState(() => draftFromProfile(profile));
   const [error, setError] = useState<string>();
   const [formError, setFormError] = useState<string>();
@@ -56,10 +56,11 @@ function PhoneNumberForm({ profile }: { profile: Profile }) {
     const problem = validateRequired(draft).phoneNumber;
     setError(problem);
     if (problem) return;
+    const number = toE164(draft.phoneNumber, draft.phoneCountry);
+    if (!number) return;
     try {
-      // The rest of the profile goes back as it was saved, with the number
-      // added. The saved profile has a number, which closes this window.
-      await save.mutateAsync(toProfileUpdate(draft, { includeOptional: true }));
+      // The saved profile has a number, which closes this window.
+      await save.mutateAsync({ phone_number: number });
     } catch {
       setFormError(
         "We couldn't save that. Check your connection and try again.",

@@ -2,9 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getMe, saveConsent, saveProfile } from "@/lib/api/me";
+import { changeProfile, getMe, saveConsent, saveProfile } from "@/lib/api/me";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import type { Consent, Me, ProfileUpdate } from "@/types/profile";
+import type {
+  Consent,
+  Me,
+  ProfileChange,
+  ProfileUpdate,
+} from "@/types/profile";
 
 export const ME_KEY = ["me"] as const;
 
@@ -25,6 +30,18 @@ export function useSaveProfile() {
   return useMutation({
     mutationFn: (profile: ProfileUpdate) => saveProfile(profile),
     onSuccess: (me: Me) => queryClient.setQueryData(ME_KEY, me),
+  });
+}
+
+/** Changes one detail of the profile, whatever else has changed elsewhere. */
+export function useChangeProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: ProfileChange) => changeProfile(changes),
+    onSuccess: (me: Me) => queryClient.setQueryData(ME_KEY, me),
+    // It may be refused because the class changed on another device: the
+    // fresh profile then brings the right subjects.
+    onError: () => void queryClient.invalidateQueries({ queryKey: ME_KEY }),
   });
 }
 

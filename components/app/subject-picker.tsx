@@ -44,10 +44,12 @@ export function SubjectPicker({
   inline?: boolean;
 }) {
   const streamName = useId();
-  const [stream, setStream] = useState<string | null>(null);
+  const [picked, setStream] = useState<string | null>(null);
   const streams = Object.keys(STREAM_LABELS).filter((name) =>
     subjects.some((subject) => subject.streams.includes(name)),
   );
+  // The class can change while this is open, to one without that stream.
+  const stream = picked && streams.includes(picked) ? picked : null;
   const shown = subjects.filter(
     (subject) =>
       !stream || subject.streams.includes(stream) || value.includes(subject.id),
