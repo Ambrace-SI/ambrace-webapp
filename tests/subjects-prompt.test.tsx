@@ -96,6 +96,7 @@ test("a student with no subjects is asked, and saving sends only their ticks", a
   // Never the profile: this copy may be older than one saved on the phone.
   expect(changeProfile.mock.calls[0][0]).toEqual({
     subject_ids: ["physics", "english-core"],
+    expected_class_level: 11,
   });
   expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).not.toBeNull();
 });
@@ -175,12 +176,17 @@ test("if the class changed elsewhere, the server's reason is shown over the new 
     "Your class has changed.",
   );
   await waitFor(() => expect(names()).toEqual(["Mathematics", "English Core"]));
+
+  // English Core was ticked for Class 11, so it is asked again for Class 10.
+  const box = screen.getByRole("checkbox", { name: "English Core" });
+  expect((box as HTMLInputElement).checked).toBe(false);
+  await user.click(box);
   await user.click(screen.getByRole("button", { name: "Save" }));
 
-  // What Class 10 does not have is not sent again.
   await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(2));
   expect(changeProfile.mock.calls[1][0]).toEqual({
     subject_ids: ["english-core"],
+    expected_class_level: 10,
   });
 });
 

@@ -26,9 +26,10 @@ import { privateContentLeaks } from "./helpers/private-content";
  */
 const saveProfile = vi.hoisted(() => vi.fn());
 const changeProfile = vi.hoisted(() => vi.fn());
+const getMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/me", () => ({
   ME_PATH: "/api/v1/me",
-  getMe: () => new Promise(() => undefined),
+  getMe,
   saveProfile,
   changeProfile,
 }));
@@ -144,6 +145,8 @@ const historySettles = () =>
 beforeEach(() => {
   onScreen("laptop");
   plainAddress();
+  getMe.mockReset();
+  getMe.mockImplementation(() => new Promise(() => undefined));
   changeProfile.mockReset();
   changeProfile.mockImplementation(async (changes: ProfileUpdate) =>
     saved(changes),
@@ -502,6 +505,7 @@ describe("my subjects", () => {
     await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
     expect(changeProfile.mock.calls[0][0]).toEqual({
       subject_ids: ["mathematics", "science"],
+      expected_class_level: 9,
     });
   });
 
@@ -513,7 +517,10 @@ describe("my subjects", () => {
     await press("Save");
 
     await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
-    expect(changeProfile.mock.calls[0][0]).toEqual({ subject_ids: [] });
+    expect(changeProfile.mock.calls[0][0]).toEqual({
+      subject_ids: [],
+      expected_class_level: 9,
+    });
   });
 
   test("a saved subject the class no longer has is dropped, so the server takes the list", async () => {
@@ -529,6 +536,44 @@ describe("my subjects", () => {
     await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
     expect(changeProfile.mock.calls[0][0]).toEqual({
       subject_ids: ["mathematics", "science"],
+      expected_class_level: 9,
+    });
+  });
+
+  test("after a class change elsewhere, the ticks start again from what is saved", async () => {
+    changeProfile.mockRejectedValueOnce({
+      status: 409,
+      response: { data: { detail: "Your class has changed." } },
+    });
+    getMe.mockResolvedValue({
+      ...WITH_SUBJECTS,
+      profile: {
+        ...ME.profile!,
+        class_level: 10,
+        subject_ids: ["mathematics"],
+      },
+    });
+    renderSettings("profile", WITH_SUBJECTS);
+    const ticked = () =>
+      screen
+        .getAllByRole<HTMLInputElement>("checkbox")
+        .filter((box) => box.checked)
+        .map((box) => box.parentElement?.textContent);
+
+    await press("Edit my subjects");
+    await user().click(screen.getByRole("checkbox", { name: "Science" }));
+    await press("Save");
+
+    expect(await screen.findByText("Your class has changed.")).toBeTruthy();
+    // Both classes have both subjects, so only the class can tell.
+    await waitFor(() => expect(ticked()).toEqual(["Mathematics"]));
+    await user().click(screen.getByRole("checkbox", { name: "Science" }));
+    await press("Save");
+
+    await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(2));
+    expect(changeProfile.mock.calls[1][0]).toEqual({
+      subject_ids: ["mathematics", "science"],
+      expected_class_level: 10,
     });
   });
 

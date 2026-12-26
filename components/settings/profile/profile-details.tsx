@@ -364,10 +364,18 @@ function DetailEditor({
   const save = useSaveProfile();
   const change = useChangeProfile();
   const { data: me } = useMe();
-  const [saved] = useState(() => draftFromProfile(profile));
+  const [saved, setSaved] = useState(() => draftFromProfile(profile));
   const [draft, setDraft] = useState(saved);
   const [fieldError, setFieldError] = useState<string>();
   const [formError, setFormError] = useState<string>();
+
+  // Ticks belong to the class they were made for. If it changes on another
+  // device, start again from what is saved for the new one.
+  if (detail.key === "subjectIds" && saved.classLevel !== profile.class_level) {
+    const fresh = draftFromProfile(profile);
+    setSaved(fresh);
+    setDraft(fresh);
+  }
 
   async function submit() {
     const problems: ProfileErrors = {
@@ -434,16 +442,18 @@ function changesFor(
 ): ProfileChange | null {
   switch (detail.key) {
     case "phoneNumber":
+      // Empty only for an account that has none yet; Save has checked the rest.
       return {
-        phone_number:
-          toE164(draft.phoneNumber, draft.phoneCountry) ?? undefined,
+        phone_number: toE164(draft.phoneNumber, draft.phoneCountry) ?? "",
       };
     case "preferredLanguage":
       return { preferred_language: draft.preferredLanguage };
     case "subjectIds":
+      if (draft.classLevel === null) return null;
       // Without a saved one the class no longer has: it is not on show.
       return {
         subject_ids: draft.subjectIds.filter((id) => offered.includes(id)),
+        expected_class_level: draft.classLevel,
       };
     default:
       return null;

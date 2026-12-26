@@ -50,7 +50,7 @@ export function SubjectsPrompt() {
   const { data: me } = useMe();
   const save = useChangeProfile();
   const [answered, setAnswered] = useState(false);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [choice, setChoice] = useState<{ classLevel: number; ids: string[] }>();
   const [error, setError] = useState<string>();
   const settingsOpen = useSettingsSection() !== null;
 
@@ -65,21 +65,21 @@ export function SubjectsPrompt() {
     !profile.subject_ids?.length &&
     subjects.length > 0 &&
     !alreadyAsked();
-  if (!wanted || !profile) return null;
-  // If the class changes elsewhere, the list here changes with it.
-  const ticked = chosen.filter((id) =>
-    subjects.some((subject) => subject.id === id),
-  );
+  const classLevel = profile?.class_level;
+  if (!wanted || !classLevel) return null;
+  // Ticks belong to the class they were made for. If it changes on another
+  // device they are dropped, never sent as a choice for the new one.
+  const ticked = choice?.classLevel === classLevel ? choice.ids : [];
 
   function close() {
     rememberSubjectsAsked();
     setAnswered(true);
   }
 
-  async function submit() {
+  async function submit(expected_class_level: number) {
     setError(undefined);
     try {
-      await save.mutateAsync({ subject_ids: ticked });
+      await save.mutateAsync({ subject_ids: ticked, expected_class_level });
       close();
     } catch (failure) {
       setError(
@@ -106,7 +106,7 @@ export function SubjectsPrompt() {
           <SubjectPicker
             subjects={subjects}
             value={ticked}
-            onChange={setChosen}
+            onChange={(ids) => setChoice({ classLevel, ids })}
           />
           <div className="flex flex-col gap-2">
             <Button
@@ -115,7 +115,7 @@ export function SubjectsPrompt() {
               size="touch"
               disabled={!ticked.length || save.isPending}
               aria-busy={save.isPending}
-              onClick={() => void submit()}
+              onClick={() => void submit(classLevel)}
             >
               {save.isPending ? "Saving…" : "Save"}
             </Button>
