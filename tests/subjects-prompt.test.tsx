@@ -154,6 +154,7 @@ test.each([
   ["has already chosen", { profile: { subject_ids: ["physics"] } }],
   ["is a teacher", { profile: { account_type: "teacher" }, curriculum: null }],
   ["still owes a phone number", { profile: { phone_number: null } }],
+  ["still owes consent", { profile: { consent_at: null } }],
 ] as const)("nobody is asked who %s", (_, change) => {
   renderPrompt({
     ...STUDENT,
