@@ -117,3 +117,14 @@ test("a saved subject the class no longer has is not counted", () => {
 
   expect(screen.getByRole("status").textContent).toBe("1 selected");
 });
+
+test("a stream the class no longer has stops narrowing the list", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<Picker subjects={SENIOR} />);
+  await user.click(screen.getByRole("radio", { name: "Science" }));
+
+  // The class was changed on another device while the list was open.
+  rerender(<Picker subjects={JUNIOR} />);
+
+  expect(names()).toEqual(["Mathematics", "Science"]);
+});

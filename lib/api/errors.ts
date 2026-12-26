@@ -32,3 +32,14 @@ export function isAccountDeletedError(error: unknown): boolean {
     (detail as { code?: unknown }).code === "ACCOUNT_DELETED"
   );
 }
+
+/**
+ * The server's own explanation when it refuses a change it understood, such
+ * as subjects for a class the student has left. It says what to do next.
+ */
+export function refusalReason(error: unknown): string | undefined {
+  if (httpStatus(error) !== 409) return undefined;
+  const detail = (error as { response?: { data?: { detail?: unknown } } })
+    .response?.data?.detail;
+  return typeof detail === "string" ? detail : undefined;
+}

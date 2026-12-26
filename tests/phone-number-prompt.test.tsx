@@ -5,12 +5,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { PhoneNumberPrompt } from "@/components/app/phone-number-prompt";
-import type { Me, ProfileUpdate } from "@/types/profile";
+import type { Me, ProfileChange } from "@/types/profile";
 
-const saveProfile = vi.hoisted(() => vi.fn());
+const changeProfile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/me", () => ({
   getMe: () => new Promise(() => undefined),
-  saveProfile,
+  changeProfile,
 }));
 const leaveAmbrace = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/app/sign-out", () => ({ leaveAmbrace }));
@@ -52,8 +52,8 @@ const prompt = () =>
   });
 
 beforeEach(() => {
-  saveProfile.mockReset();
-  saveProfile.mockImplementation(async (request: ProfileUpdate) => ({
+  changeProfile.mockReset();
+  changeProfile.mockImplementation(async (request: ProfileChange) => ({
     ...OLD_ACCOUNT,
     profile: { ...OLD_ACCOUNT.profile!, ...request },
   }));
@@ -86,7 +86,7 @@ test("an account with a number, or still onboarding, is not asked", () => {
   expect(prompt()).toBeNull();
 });
 
-test("saving sends the profile as it was with the number added, and closes", async () => {
+test("saving sends the number alone, and closes", async () => {
   const user = renderPrompt(OLD_ACCOUNT);
 
   await user.type(
@@ -96,15 +96,9 @@ test("saving sends the profile as it was with the number added, and closes", asy
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(prompt()).toBeNull());
-  expect(saveProfile.mock.calls[0][0]).toEqual({
-    name: "Asha Rao",
+  // Never the profile: this copy may be older than one saved on the phone.
+  expect(changeProfile.mock.calls[0][0]).toEqual({
     phone_number: "+919876543210",
-    account_type: "student",
-    class_level: 9,
-    preferred_language: "en",
-    board: "CBSE",
-    school_name: null,
-    school_address: null,
   });
 });
 
@@ -115,7 +109,7 @@ test("a malformed number is refused and nothing is sent", async () => {
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   expect(screen.getByText("Enter a valid mobile number.")).toBeTruthy();
-  expect(saveProfile).not.toHaveBeenCalled();
+  expect(changeProfile).not.toHaveBeenCalled();
 });
 
 test("signing out is the way to leave without answering", async () => {
