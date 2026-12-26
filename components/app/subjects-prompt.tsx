@@ -11,12 +11,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
+import { refusalReason } from "@/lib/api/errors";
+import { useChangeProfile, useMe } from "@/lib/hooks/use-me";
 import { useSettingsSection } from "@/lib/hooks/use-settings-window";
-import {
-  draftFromProfile,
-  toProfileUpdate,
-} from "@/lib/onboarding/profile-form";
 import { owesConsent } from "@/types/profile";
 
 /** Set once this browser has asked, whatever the answer was. */
@@ -51,10 +48,10 @@ export function rememberSubjectsAsked() {
  */
 export function SubjectsPrompt() {
   const { data: me } = useMe();
-  const save = useSaveProfile();
+  const save = useChangeProfile();
   const [answered, setAnswered] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string>();
   const settingsOpen = useSettingsSection() !== null;
 
   const profile = me?.profile;
@@ -69,6 +66,10 @@ export function SubjectsPrompt() {
     subjects.length > 0 &&
     !alreadyAsked();
   if (!wanted || !profile) return null;
+  // If the class changes elsewhere, the list here changes with it.
+  const ticked = chosen.filter((id) =>
+    subjects.some((subject) => subject.id === id),
+  );
 
   function close() {
     rememberSubjectsAsked();
@@ -76,18 +77,15 @@ export function SubjectsPrompt() {
   }
 
   async function submit() {
-    setFailed(false);
+    setError(undefined);
     try {
-      const request = toProfileUpdate(draftFromProfile(profile!), {
-        includeOptional: true,
-      });
-      // The language can be changed on the phone while this page is open, so
-      // it is left out and the server keeps the saved one (as in Settings).
-      delete request.preferred_language;
-      await save.mutateAsync({ ...request, subject_ids: chosen });
+      await save.mutateAsync({ subject_ids: ticked });
       close();
-    } catch {
-      setFailed(true);
+    } catch (failure) {
+      setError(
+        refusalReason(failure) ??
+          "We couldn't save that. Check your connection and try again.",
+      );
     }
   }
 
@@ -104,14 +102,10 @@ export function SubjectsPrompt() {
               home will show only those. You can change them in Settings.
             </DialogDescription>
           </div>
-          {failed ? (
-            <FormMessage tone="error">
-              We couldn&apos;t save that. Check your connection and try again.
-            </FormMessage>
-          ) : null}
+          {error ? <FormMessage tone="error">{error}</FormMessage> : null}
           <SubjectPicker
             subjects={subjects}
-            value={chosen}
+            value={ticked}
             onChange={setChosen}
           />
           <div className="flex flex-col gap-2">
@@ -119,7 +113,7 @@ export function SubjectsPrompt() {
               type="button"
               variant="ember"
               size="touch"
-              disabled={!chosen.length || save.isPending}
+              disabled={!ticked.length || save.isPending}
               aria-busy={save.isPending}
               onClick={() => void submit()}
             >

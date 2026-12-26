@@ -8,12 +8,13 @@ import {
   SUBJECTS_ASKED_KEY,
   SubjectsPrompt,
 } from "@/components/app/subjects-prompt";
-import type { Me, ProfileUpdate } from "@/types/profile";
+import type { Me, ProfileChange } from "@/types/profile";
 
-const saveProfile = vi.hoisted(() => vi.fn());
+const changeProfile = vi.hoisted(() => vi.fn());
+const getMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/me", () => ({
-  getMe: () => new Promise(() => undefined),
-  saveProfile,
+  getMe,
+  changeProfile,
 }));
 
 /** A Class 11 student who has never said which subjects they study. */
@@ -67,8 +68,10 @@ const names = () =>
 
 beforeEach(() => {
   localStorage.clear();
-  saveProfile.mockReset();
-  saveProfile.mockImplementation(async (request: ProfileUpdate) => ({
+  getMe.mockReset();
+  getMe.mockReturnValue(new Promise(() => undefined));
+  changeProfile.mockReset();
+  changeProfile.mockImplementation(async (request: ProfileChange) => ({
     ...STUDENT,
     profile: { ...STUDENT.profile!, ...request },
   }));
@@ -89,14 +92,11 @@ test("a student with no subjects is asked, and saving sends only their ticks", a
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(prompt()).toBeNull());
-  expect(saveProfile).toHaveBeenCalledTimes(1);
-  expect(saveProfile.mock.calls[0][0]).toMatchObject({
-    name: "Asha Rao",
-    class_level: 11,
+  expect(changeProfile).toHaveBeenCalledTimes(1);
+  // Never the profile: this copy may be older than one saved on the phone.
+  expect(changeProfile.mock.calls[0][0]).toEqual({
     subject_ids: ["physics", "english-core"],
   });
-  // The language may have been changed on the phone since this page loaded.
-  expect(saveProfile.mock.calls[0][0]).not.toHaveProperty("preferred_language");
   expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).not.toBeNull();
 });
 
@@ -118,7 +118,7 @@ test("skipping saves nothing and it is not asked again on this browser", async (
   );
 
   expect(prompt()).toBeNull();
-  expect(saveProfile).not.toHaveBeenCalled();
+  expect(changeProfile).not.toHaveBeenCalled();
 
   cleanup();
   renderPrompt(STUDENT);
@@ -137,7 +137,7 @@ test("a stream narrows the list but keeps what is already ticked", async () => {
 });
 
 test("a failed save says so and can be tried again", async () => {
-  saveProfile.mockRejectedValueOnce(new Error("offline"));
+  changeProfile.mockRejectedValueOnce(new Error("offline"));
   const user = renderPrompt(STUDENT);
   await user.click(screen.getByRole("checkbox", { name: "Physics" }));
 
@@ -148,6 +148,40 @@ test("a failed save says so and can be tried again", async () => {
   );
   expect(prompt()).toBeTruthy();
   expect(localStorage.getItem(SUBJECTS_ASKED_KEY)).toBeNull();
+});
+
+test("if the class changed elsewhere, the server's reason is shown over the new class's list", async () => {
+  changeProfile.mockRejectedValueOnce({
+    status: 409,
+    response: { data: { detail: "Your class has changed." } },
+  });
+  getMe.mockResolvedValue({
+    ...STUDENT,
+    profile: { ...STUDENT.profile!, class_level: 10 },
+    curriculum: {
+      catalog_version: "v1",
+      subjects: [
+        { id: "mathematics", name: "Mathematics", streams: [] },
+        { id: "english-core", name: "English Core", streams: [] },
+      ],
+    },
+  });
+  const user = renderPrompt(STUDENT);
+  await user.click(screen.getByRole("checkbox", { name: "Physics" }));
+  await user.click(screen.getByRole("checkbox", { name: "English Core" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your class has changed.",
+  );
+  await waitFor(() => expect(names()).toEqual(["Mathematics", "English Core"]));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  // What Class 10 does not have is not sent again.
+  await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(2));
+  expect(changeProfile.mock.calls[1][0]).toEqual({
+    subject_ids: ["english-core"],
+  });
 });
 
 test.each([

@@ -116,6 +116,14 @@ export type ProfileUpdate = {
   consent_version?: typeof CONSENT_VERSION;
 };
 
+/**
+ * Details that can change on their own. Only these are sent, so a copy of the
+ * profile that is older than the server's cannot undo anything else.
+ */
+export type ProfileChange = Partial<
+  Pick<ProfileUpdate, "phone_number" | "preferred_language" | "subject_ids">
+>;
+
 export type Me = {
   user_id: string;
   onboarding_complete: boolean;

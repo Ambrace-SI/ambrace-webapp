@@ -25,10 +25,12 @@ import { privateContentLeaks } from "./helpers/private-content";
  * and the screen's width.
  */
 const saveProfile = vi.hoisted(() => vi.fn());
+const changeProfile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/me", () => ({
   ME_PATH: "/api/v1/me",
   getMe: () => new Promise(() => undefined),
   saveProfile,
+  changeProfile,
 }));
 
 const account = vi.hoisted(() => ({
@@ -142,6 +144,10 @@ const historySettles = () =>
 beforeEach(() => {
   onScreen("laptop");
   plainAddress();
+  changeProfile.mockReset();
+  changeProfile.mockImplementation(async (changes: ProfileUpdate) =>
+    saved(changes),
+  );
   saveProfile.mockReset();
   saveProfile.mockImplementation(async (request: ProfileUpdate) =>
     saved(request),
@@ -465,8 +471,11 @@ test("a new WhatsApp number is saved in international form", async () => {
   await user().type(field, "7400 123456");
   await press("Save");
 
-  await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-  expect(saveProfile.mock.calls[0][0].phone_number).toBe("+447400123456");
+  await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
+  expect(changeProfile.mock.calls[0][0]).toEqual({
+    phone_number: "+447400123456",
+  });
+  expect(saveProfile).not.toHaveBeenCalled();
 });
 
 describe("my subjects", () => {
@@ -490,11 +499,10 @@ describe("my subjects", () => {
     await user().click(screen.getByRole("checkbox", { name: "Mathematics" }));
     await press("Save");
 
-    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-    expect(saveProfile.mock.calls[0][0].subject_ids).toEqual([
-      "mathematics",
-      "science",
-    ]);
+    await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
+    expect(changeProfile.mock.calls[0][0]).toEqual({
+      subject_ids: ["mathematics", "science"],
+    });
   });
 
   test("unticking everything clears the list, so every subject is offered", async () => {
@@ -504,8 +512,24 @@ describe("my subjects", () => {
     await user().click(screen.getByRole("checkbox", { name: "Science" }));
     await press("Save");
 
-    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-    expect(saveProfile.mock.calls[0][0].subject_ids).toEqual([]);
+    await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
+    expect(changeProfile.mock.calls[0][0]).toEqual({ subject_ids: [] });
+  });
+
+  test("a saved subject the class no longer has is dropped, so the server takes the list", async () => {
+    renderSettings("profile", {
+      ...WITH_SUBJECTS,
+      profile: { ...ME.profile!, subject_ids: ["retired", "science"] },
+    });
+
+    await press("Edit my subjects");
+    await user().click(screen.getByRole("checkbox", { name: "Mathematics" }));
+    await press("Save");
+
+    await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
+    expect(changeProfile.mock.calls[0][0]).toEqual({
+      subject_ids: ["mathematics", "science"],
+    });
   });
 
   test("other rows leave the subjects out, so the server keeps or clears them", async () => {
@@ -618,9 +642,8 @@ describe("changing a detail", () => {
     await user().click(screen.getByRole("radio", { name: "Hinglish" }));
     await press("Save");
 
-    await waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-    expect(saveProfile.mock.calls[0][0]).toMatchObject({
-      class_level: 9,
+    await waitFor(() => expect(changeProfile).toHaveBeenCalledTimes(1));
+    expect(changeProfile.mock.calls[0][0]).toEqual({
       preferred_language: "hinglish",
     });
   });

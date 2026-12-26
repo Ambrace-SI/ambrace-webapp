@@ -15,14 +15,15 @@ import {
   SettingValue,
 } from "@/components/settings/setting-rows";
 import { PRIVATE_CLASS } from "@/lib/analytics/privacy";
-import { httpStatus, isSignedOutError } from "@/lib/api/errors";
-import { useMe, useSaveProfile } from "@/lib/hooks/use-me";
+import { isSignedOutError, refusalReason } from "@/lib/api/errors";
+import { useChangeProfile, useMe, useSaveProfile } from "@/lib/hooks/use-me";
 import {
   NAME_MAX_LENGTH,
   formatPhone,
   SCHOOL_ADDRESS_MAX_LENGTH,
   SCHOOL_NAME_MAX_LENGTH,
   draftFromProfile,
+  toE164,
   toProfileUpdate,
   validateOptional,
   validateRequired,
@@ -39,6 +40,7 @@ import {
   LANGUAGES,
   LANGUAGE_LABELS,
   type Profile,
+  type ProfileChange,
   type ProfileUpdate,
 } from "@/types/profile";
 
@@ -360,6 +362,8 @@ function DetailEditor({
   onDone: () => void;
 }) {
   const save = useSaveProfile();
+  const change = useChangeProfile();
+  const { data: me } = useMe();
   const [saved] = useState(() => draftFromProfile(profile));
   const [draft, setDraft] = useState(saved);
   const [fieldError, setFieldError] = useState<string>();
@@ -377,14 +381,20 @@ function DetailEditor({
     setFormError(undefined);
     if (problem) return;
 
-    const request = requestFor(draft, detail);
-    const unchanged =
-      JSON.stringify(request) === JSON.stringify(requestFor(saved, detail));
+    const offered = me?.curriculum?.subjects.map(({ id }) => id) ?? [];
+    const changes = changesFor(draft, detail, offered);
+    const unchanged = changes
+      ? JSON.stringify(changes) ===
+        JSON.stringify(changesFor(saved, detail, offered))
+      : JSON.stringify(wholeProfile(draft)) ===
+        JSON.stringify(wholeProfile(saved));
     // Nothing to send; Save still does what was asked and closes the row.
     if (unchanged) return onDone();
 
     try {
-      await save.mutateAsync(request);
+      await (changes
+        ? change.mutateAsync(changes)
+        : save.mutateAsync(wholeProfile(draft)));
       toast(`${detail.label} updated.`);
       onDone();
     } catch (error) {
@@ -401,7 +411,7 @@ function DetailEditor({
     <EditForm
       onSubmit={() => void submit()}
       onCancel={onDone}
-      pending={save.isPending}
+      pending={save.isPending || change.isPending}
       error={formError}
     >
       <detail.Editor
@@ -416,27 +426,37 @@ function DetailEditor({
   );
 }
 
-/**
- * What one row's Save sends. The language can be changed on the phone while
- * this page is open, so only the Language row sends it. Every other row leaves
- * it out, and the server keeps the saved language rather than this page's
- * older copy. The subjects follow the same rule, which also lets the server
- * clear them when the class changes.
- */
-function requestFor(draft: ProfileDraft, detail: Detail): ProfileUpdate {
-  const request = toProfileUpdate(draft, { includeOptional: true });
-  if (detail.key !== "preferredLanguage") delete request.preferred_language;
-  if (detail.key === "subjectIds") request.subject_ids = draft.subjectIds;
-  return request;
+/** What a row sends when its detail is saved on its own; the others return null. */
+function changesFor(
+  draft: ProfileDraft,
+  detail: Detail,
+  offered: readonly string[],
+): ProfileChange | null {
+  switch (detail.key) {
+    case "phoneNumber":
+      return {
+        phone_number:
+          toE164(draft.phoneNumber, draft.phoneCountry) ?? undefined,
+      };
+    case "preferredLanguage":
+      return { preferred_language: draft.preferredLanguage };
+    case "subjectIds":
+      // Without a saved one the class no longer has: it is not on show.
+      return {
+        subject_ids: draft.subjectIds.filter((id) => offered.includes(id)),
+      };
+    default:
+      return null;
+  }
 }
 
 /**
- * The server's own explanation when it refuses a change it understood, such
- * as switching account type while still in a group. It says what to do next.
+ * What every other row sends. The language and the subjects have rows of
+ * their own, so they are left out: the server keeps the saved ones, and clears
+ * the subjects when the class changes.
  */
-function refusalReason(error: unknown): string | undefined {
-  if (httpStatus(error) !== 409) return undefined;
-  const detail = (error as { response?: { data?: { detail?: unknown } } })
-    .response?.data?.detail;
-  return typeof detail === "string" ? detail : undefined;
+function wholeProfile(draft: ProfileDraft): ProfileUpdate {
+  const request = toProfileUpdate(draft, { includeOptional: true });
+  delete request.preferred_language;
+  return request;
 }
