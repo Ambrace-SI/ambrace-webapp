@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { AppSidebar } from "@/components/app/app-sidebar";
+import { ConsentPrompt } from "@/components/app/consent-prompt";
 import { PhoneNumberPrompt } from "@/components/app/phone-number-prompt";
 import { SubjectsPrompt } from "@/components/app/subjects-prompt";
 import { Logo } from "@/components/brand/logo";
@@ -77,6 +78,7 @@ export function AppShell({
       {/* Settings opens over any page, but never over a viva in progress. */}
       {wholeScreen ? null : <SettingsWindow />}
       {wholeScreen ? null : <PhoneNumberPrompt />}
+      {wholeScreen ? null : <ConsentPrompt />}
       {wholeScreen ? null : <SubjectsPrompt />}
       <Toaster />
     </TooltipProvider>
