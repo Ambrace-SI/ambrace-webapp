@@ -377,8 +377,8 @@ function Preparing() {
           Finding what clicked and what&apos;s next
         </h1>
         <p className="text-muted-foreground">
-          Your feedback is being written. It can take about a minute. Head out
-          if you want, your report will be in Your vivas.
+          We&apos;re preparing your feedback. This usually takes about a minute.
+          You can leave and check back in Your vivas.
         </p>
       </div>
       <div className="glass-card h-24 animate-pulse rounded-2xl" />

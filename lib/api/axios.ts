@@ -137,6 +137,10 @@ export async function abandonViva(
   }
 }
 
+// The report page asks this route repeatedly, so one request that never
+// answers must not hold the page for ever. Just past API Gateway's 30 s.
+export const FEEDBACK_TIMEOUT_MS = 35_000;
+
 /**
  * Ask the server for this viva's feedback, which it writes in the background
  * from the transcript. Safe to repeat. "pending" means it is queued or being
@@ -148,6 +152,8 @@ export async function requestFeedback(
   try {
     const response = await api.post<FeedbackResponse>(
       `/api/v1/viva/${sessionId}/feedback`,
+      undefined,
+      { timeout: FEEDBACK_TIMEOUT_MS },
     );
     return response.data;
   } catch (error) {

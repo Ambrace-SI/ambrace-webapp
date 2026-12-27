@@ -35,9 +35,10 @@ export const FIRST_WAIT_MS = 10_000;
 export const PENDING_WAIT_MS = 5_000;
 // After a 429: this route is asked too often, so ask less often.
 export const BUSY_WAIT_MS = 10_000;
-// Longer than the server's longest run (a 130 s lease), so a run that was being
-// written when we first asked has ended by now. Then the student is offered
-// "try again", which picks up whatever run is under way.
+// How long we keep asking, on the clock, answers included. Longer than the
+// server's longest run (a 130 s lease), so a run that was being written when we
+// first asked has ended by now. Then the student is offered "try again", which
+// picks up whatever run is under way.
 export const MAX_WAIT_MS = 150_000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -56,6 +57,7 @@ export async function prepareFeedback(
   options: {
     request?: typeof requestFeedback;
     sleep?: (ms: number) => Promise<unknown>;
+    now?: () => number;
     isCancelled?: () => boolean;
   } = {},
 ): Promise<
@@ -64,12 +66,15 @@ export async function prepareFeedback(
 > {
   const request = options.request ?? requestFeedback;
   const sleep = options.sleep ?? wait;
+  const now = options.now ?? Date.now;
   const cancelled = options.isCancelled ?? (() => false);
 
-  // Requests made, time spent waiting between them, and whether the server
-  // has yet said "pending" (a 429 first does not use up the longer first wait).
+  // A time on the clock, not a sum of our own waits: a slow answer must not
+  // stretch how long the student watches the spinner.
+  const deadline = now() + MAX_WAIT_MS;
+  // Requests made, and whether the server has yet said "pending" (a 429 first
+  // does not use up the longer first wait).
   let attempts = 0;
-  let waited = 0;
   let pendingSeen = false;
   for (;;) {
     if (cancelled()) return { outcome: "cancelled", attempts };
@@ -91,12 +96,11 @@ export async function prepareFeedback(
       }
       pause = BUSY_WAIT_MS;
     }
-    // Still not written after the whole wait: stop, and offer "try again".
-    if (waited >= MAX_WAIT_MS) return { outcome: "failed", attempts };
-    // The last wait is cut short, so the waits add up to exactly the limit.
-    pause = Math.min(pause, MAX_WAIT_MS - waited);
-    await sleep(pause);
-    waited += pause;
+    // Still not written at the deadline: stop, and offer "try again".
+    const left = deadline - now();
+    if (left <= 0) return { outcome: "failed", attempts };
+    // The last wait is cut short, so one last ask lands at the deadline.
+    await sleep(Math.min(pause, left));
   }
 }
 
