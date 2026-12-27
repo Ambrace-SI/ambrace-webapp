@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 
 import { APIError } from "@/lib/api/axios";
 import {
-  MAX_REQUESTS,
+  BUSY_WAIT_MS,
+  FIRST_WAIT_MS,
+  MAX_WAIT_MS,
   PENDING_WAIT_MS,
   prepareFeedback,
 } from "@/lib/hooks/use-viva-result";
@@ -45,14 +47,55 @@ describe("preparing a viva's feedback", () => {
     expect(waits).toEqual([]);
   });
 
-  test("pending means someone else is writing it: wait, then ask again", async () => {
-    const { request, sleep, waits } = harness([PENDING, PENDING, READY]);
+  test("pending means it is being written: a longer first wait, then shorter ones", async () => {
+    const { request, sleep, waits } = harness([
+      PENDING,
+      PENDING,
+      PENDING,
+      READY,
+    ]);
 
     const result = await prepareFeedback("session-1", { request, sleep });
 
     expect(result.outcome).toBe("ready");
-    expect(request).toHaveBeenCalledTimes(3);
-    expect(waits).toEqual([PENDING_WAIT_MS, PENDING_WAIT_MS]);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(waits).toEqual([FIRST_WAIT_MS, PENDING_WAIT_MS, PENDING_WAIT_MS]);
+    expect(waits).toEqual([10_000, 5_000, 5_000]);
+  });
+
+  test("pending then ready waits once", async () => {
+    const { request, sleep, waits } = harness([PENDING, READY]);
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result.outcome).toBe("ready");
+    expect(waits).toEqual([FIRST_WAIT_MS]);
+  });
+
+  test("a 429 means asked too often: wait and ask again, not a failure", async () => {
+    const { request, sleep, waits } = harness([
+      new APIError("Too many requests", 429),
+      READY,
+    ]);
+
+    const result = await prepareFeedback("session-1", { request, sleep });
+
+    expect(result.outcome).toBe("ready");
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(waits).toEqual([BUSY_WAIT_MS]);
+  });
+
+  test("the first pending after a 429 still gets the longer wait", async () => {
+    const { request, sleep, waits } = harness([
+      new APIError("Too many requests", 429),
+      PENDING,
+      PENDING,
+      READY,
+    ]);
+
+    await prepareFeedback("session-1", { request, sleep });
+
+    expect(waits).toEqual([BUSY_WAIT_MS, FIRST_WAIT_MS, PENDING_WAIT_MS]);
   });
 
   test.each([
@@ -78,18 +121,39 @@ describe("preparing a viva's feedback", () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
-  test("stops asking once the other writer's lease must have ended", async () => {
-    const { request, sleep, waits } = harness(
-      Array.from({ length: MAX_REQUESTS }, () => PENDING),
-    );
+  test.each<[string, () => FeedbackResponse | Error]>([
+    ["pending", () => PENDING],
+    ["a 429", () => new APIError("Too many requests", 429)],
+  ])(
+    "%s for ever: stops once the wait has outlasted any run",
+    async (_, answer) => {
+      const { request, sleep, waits } = harness(
+        Array.from({ length: 100 }, answer),
+      );
+
+      const result = await prepareFeedback("session-1", { request, sleep });
+
+      // One last ask after the full wait, then no further sleep.
+      expect(result).toEqual({ outcome: "failed", attempts: waits.length + 1 });
+      expect(request).toHaveBeenCalledTimes(waits.length + 1);
+      expect(waits.reduce((x, y) => x + y, 0)).toBe(MAX_WAIT_MS);
+      expect(MAX_WAIT_MS).toBe(150_000);
+    },
+  );
+
+  test("the last wait is cut short so the waits never pass the limit", async () => {
+    // 10 s and 5 s of pending, then 10 s waits: the fourteenth would overshoot.
+    const { request, sleep, waits } = harness([
+      PENDING,
+      PENDING,
+      ...Array.from({ length: 100 }, () => new APIError("Too many", 429)),
+    ]);
 
     const result = await prepareFeedback("session-1", { request, sleep });
 
-    expect(result).toEqual({ outcome: "failed", attempts: MAX_REQUESTS });
-    expect(request).toHaveBeenCalledTimes(MAX_REQUESTS);
-    // No wait after the last ask; together the waits outlast the 40 s lease.
-    expect(waits).toHaveLength(MAX_REQUESTS - 1);
-    expect(waits.reduce((a, b) => a + b, 0)).toBeGreaterThan(40_000);
+    expect(result.outcome).toBe("failed");
+    expect(waits.at(-1)).toBe(5_000);
+    expect(waits.reduce((x, y) => x + y, 0)).toBe(MAX_WAIT_MS);
   });
 
   test("stops when cancelled, between attempts", async () => {

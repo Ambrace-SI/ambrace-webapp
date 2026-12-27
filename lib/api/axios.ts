@@ -138,9 +138,9 @@ export async function abandonViva(
 }
 
 /**
- * Ask the server to write this viva's feedback from its transcript, or return
- * it if already written. Safe to repeat. A 503 means this attempt failed and
- * asking again retries; "pending" means another request is writing it.
+ * Ask the server for this viva's feedback, which it writes in the background
+ * from the transcript. Safe to repeat. "pending" means it is queued or being
+ * written; a 503 means the last attempt failed and asking again starts another.
  */
 export async function requestFeedback(
   sessionId: string,
