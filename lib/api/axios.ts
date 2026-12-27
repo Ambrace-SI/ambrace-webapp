@@ -137,10 +137,14 @@ export async function abandonViva(
   }
 }
 
+// The report page asks this route repeatedly, so one request that never
+// answers must not hold the page for ever. Just past API Gateway's 30 s.
+export const FEEDBACK_TIMEOUT_MS = 35_000;
+
 /**
- * Ask the server to write this viva's feedback from its transcript, or return
- * it if already written. Safe to repeat. A 503 means this attempt failed and
- * asking again retries; "pending" means another request is writing it.
+ * Ask the server for this viva's feedback, which it writes in the background
+ * from the transcript. Safe to repeat. "pending" means it is queued or being
+ * written; a 503 means the last attempt failed and asking again starts another.
  */
 export async function requestFeedback(
   sessionId: string,
@@ -148,6 +152,8 @@ export async function requestFeedback(
   try {
     const response = await api.post<FeedbackResponse>(
       `/api/v1/viva/${sessionId}/feedback`,
+      undefined,
+      { timeout: FEEDBACK_TIMEOUT_MS },
     );
     return response.data;
   } catch (error) {

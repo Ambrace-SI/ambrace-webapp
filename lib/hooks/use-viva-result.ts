@@ -29,27 +29,35 @@ export function useVivaResult(sessionId: string) {
 export type FeedbackPreparation =
   "idle" | "preparing" | "failed" | "unavailable";
 
-// "pending" means another request (another tab, say) holds the server's 40 s
-// lease and is writing the feedback: asking every 2 s for 50 s outlasts it.
-export const PENDING_WAIT_MS = 2000;
-export const MAX_REQUESTS = 25;
+// The report is written in the background and "pending" means it is queued or
+// being written. A report takes 15 to 35 seconds, so the first wait is longer.
+export const FIRST_WAIT_MS = 10_000;
+export const PENDING_WAIT_MS = 5_000;
+// After a 429: this route is asked too often, so ask less often.
+export const BUSY_WAIT_MS = 10_000;
+// How long we keep asking, on the clock, answers included. Longer than the
+// server's longest run (a 130 s lease), so a run that was being written when we
+// first asked has ended by now. Then the student is offered "try again", which
+// picks up whatever run is under way.
+export const MAX_WAIT_MS = 150_000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Ask the server for this viva's feedback, once.
+ * Ask the server for this viva's feedback until it is written.
  *
- * The server makes one model call and already retries it once, so a failed
- * answer (503, or none at all) is final for this round: the student sees it
- * at once, with a button to try again, instead of a spinner while we retry.
- * Only "pending" is asked again, because then the feedback is being written
- * and will be ready shortly. A 409 means there is nothing to write from.
+ * "pending" is asked again, because the feedback is being written. So is a
+ * 429, more slowly. Any other failure (503, or no answer at all) is final for
+ * this round: the server has already tried, so the student sees it at once,
+ * with a button to try again, instead of a spinner while we retry. A 409 means
+ * there is nothing to write from.
  */
 export async function prepareFeedback(
   sessionId: string,
   options: {
     request?: typeof requestFeedback;
     sleep?: (ms: number) => Promise<unknown>;
+    now?: () => number;
     isCancelled?: () => boolean;
   } = {},
 ): Promise<
@@ -58,22 +66,42 @@ export async function prepareFeedback(
 > {
   const request = options.request ?? requestFeedback;
   const sleep = options.sleep ?? wait;
+  const now = options.now ?? Date.now;
   const cancelled = options.isCancelled ?? (() => false);
 
-  for (let attempt = 1; attempt <= MAX_REQUESTS; attempt++) {
-    if (cancelled()) return { outcome: "cancelled", attempts: attempt - 1 };
+  // A time on the clock, not a sum of our own waits: a slow answer must not
+  // stretch how long the student watches the spinner.
+  const deadline = now() + MAX_WAIT_MS;
+  // Requests made, and whether the server has yet said "pending" (a 429 first
+  // does not use up the longer first wait).
+  let attempts = 0;
+  let pendingSeen = false;
+  for (;;) {
+    if (cancelled()) return { outcome: "cancelled", attempts };
+    attempts += 1;
+    let pause: number;
     try {
       const response = await request(sessionId);
       if (response.status === "ready" && response.feedback) {
         return { outcome: "ready", session: { feedback: response.feedback } };
       }
+      pause = pendingSeen ? PENDING_WAIT_MS : FIRST_WAIT_MS;
+      pendingSeen = true;
     } catch (error) {
-      const outcome = httpStatus(error) === 409 ? "unavailable" : "failed";
-      return { outcome, attempts: attempt };
+      const status = httpStatus(error);
+      // Only "asked too often" is worth asking again; see the note above.
+      if (status !== 429) {
+        const outcome = status === 409 ? "unavailable" : "failed";
+        return { outcome, attempts };
+      }
+      pause = BUSY_WAIT_MS;
     }
-    if (attempt < MAX_REQUESTS) await sleep(PENDING_WAIT_MS);
+    // Still not written at the deadline: stop, and offer "try again".
+    const left = deadline - now();
+    if (left <= 0) return { outcome: "failed", attempts };
+    // The last wait is cut short, so one last ask lands at the deadline.
+    await sleep(Math.min(pause, left));
   }
-  return { outcome: "failed", attempts: MAX_REQUESTS };
 }
 
 /**
