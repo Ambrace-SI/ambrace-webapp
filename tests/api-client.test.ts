@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import api, {
   APIError,
+  FEEDBACK_TIMEOUT_MS,
   abandonViva,
   concludeViva,
   getAuthToken,
   getVivaSession,
+  requestFeedback,
   setTokenGetter,
   setUnauthorizedHandler,
   startVivaSession,
@@ -306,6 +308,36 @@ describe("history calls", () => {
       method: "delete",
       url: "/api/v1/viva/session-1",
     });
+  });
+});
+
+describe("asking for a viva's feedback", () => {
+  test("is sent with a timeout longer than the gateway's 30 s", async () => {
+    let timeout: number | undefined;
+    respond = (config) => {
+      timeout = config.timeout;
+      return { status: 200, data: { status: "pending", feedback: null } };
+    };
+
+    await requestFeedback("session-1");
+
+    expect(sent[0]).toMatchObject({
+      method: "post",
+      url: "/api/v1/viva/session-1/feedback",
+    });
+    expect(timeout).toBe(FEEDBACK_TIMEOUT_MS);
+    expect(FEEDBACK_TIMEOUT_MS).toBeGreaterThan(30_000);
+  });
+
+  test("a request that times out is an error with no status", async () => {
+    respond = () => {
+      throw new AxiosError("timeout of 35000ms exceeded", "ECONNABORTED");
+    };
+
+    const failure = await requestFeedback("session-1").catch((e) => e);
+
+    expect(failure).toBeInstanceOf(APIError);
+    expect(failure.status).toBeUndefined();
   });
 });
 
